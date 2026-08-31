@@ -1,317 +1,146 @@
 # Authentication
 
-Understanding login, logout, and session management in strava-cz-python.
+## Logging in
 
-## Login Process
-
-### Basic Login
-
-The simplest way to login is during client initialization:
+The quickest way is to pass all three credentials to the constructor:
 
 ```python
 from strava_cz import StravaCZ
 
-strava = StravaCZ(
-    username="your.username",
-    password="YourPassword123",
-    canteen_number="3753"  # Required!
-)
+strava = StravaCZ("your.username", "YourPassword123", "3753")
 ```
 
-The client automatically logs in when all three parameters are provided.
-
-### Manual Login
-
-You can also create a client without credentials and login later:
+All three are required. Passing only some of them is a mistake the library refuses
+rather than silently ignores:
 
 ```python
-strava = StravaCZ()  # Create client without login
-
-# Login later
-strava.login(
-    username="your.username",
-    password="YourPassword123",
-    canteen_number="3753"
-)
+StravaCZ("your.username", "YourPassword123")   # TypeError: ... must be given together
 ```
 
-### Finding Your Canteen Number
-
-The `canteen_number` is a required parameter that identifies your specific school canteen. You can find it:
-
-1. **From Strava.cz URL**: When logged into Strava.cz, check the URL or login page
-2. **From your school**: Ask your canteen administrator
-3. **Common format**: Usually a 4-digit number (e.g., "3753")
-
-## User Data
-
-After successful login, user information is available through the `user` object:
+To create the client first and log in later, pass nothing:
 
 ```python
-strava = StravaCZ(username="...", password="...", canteen_number="3753")
-
-# Access user information
-print(strava.user.username)        # Login username
-print(strava.user.full_name)       # Full name (e.g., "Vojtěch Nerad")
-print(strava.user.email)           # Email address
-print(strava.user.balance)         # Account balance (float)
-print(strava.user.currency)        # Currency symbol (e.g., "Kč")
-print(strava.user.canteen_name)    # Full canteen name
-print(strava.user.id)              # User ID
-print(strava.user.is_logged_in)    # Login status (bool)
+strava = StravaCZ()          # no network traffic at all
+strava.login("your.username", "YourPassword123", "3753")
 ```
 
-### User Object String Representation
+Constructing a client never touches the network. The session is warmed up lazily, on the
+first API call.
 
-The `User` object has a nice string representation:
+## Keeping credentials out of your code
 
-```python
-print(strava.user)
-```
-
-Output:
-```
-User information:
-  - Vojtěch Nerad (vojtech.nerad)
-  - Email: muj.email@gmail.com 
-  - Balance: 0.00 Kč
-  - Canteen: Školní jídelna, Praha 5 - Smíchov, Štefánikova 11/235
-```
-
-## Session Management
-
-### Session Identifiers
-
-Behind the scenes, the library manages session data:
-
-```python
-strava.user.sid      # Session ID - used for authentication
-strava.user.s5url    # Web service endpoint URL
-```
-
-These are automatically populated during login and used in subsequent API requests. You don't need to manage them manually.
-
-### Checking Login Status
-
-```python
-if strava.user.is_logged_in:
-    print("User is logged in")
-else:
-    print("User is not logged in")
-```
-
-### Session Persistence
-
-Sessions are **not** persisted between program runs. Each time you run your script, you need to login again.
-
-```python
-# Session is not saved
-strava = StravaCZ(username="...", password="...", canteen_number="3753")
-# ... do work ...
-strava.logout()
-
-# Next run - need to login again
-strava = StravaCZ(username="...", password="...", canteen_number="3753")
-```
-
-## Logout
-
-### Basic Logout
-
-```python
-strava.logout()
-```
-
-This:
-- Ends the server session
-- Clears user data
-- Resets the menu
-- Returns `True` on success
-
-### Checking If Already Logged Out
-
-```python
-if strava.user.is_logged_in:
-    strava.logout()
-    print("Logged out successfully")
-else:
-    print("Already logged out")
-```
-
-Calling `logout()` when already logged out is safe and returns `True` immediately.
-
-## Error Handling
-
-### Authentication Errors
-
-The `AuthenticationError` exception is raised for login-related issues:
-
-```python
-from strava_cz import StravaCZ, AuthenticationError
-
-try:
-    strava = StravaCZ(
-        username="wrong_user",
-        password="wrong_pass",
-        canteen_number="3753"
-    )
-except AuthenticationError as e:
-    print(f"Login failed: {e}")
-```
-
-Common authentication errors:
-- **Incorrect credentials**: Wrong username or password
-- **Invalid canteen number**: Canteen doesn't exist
-- **Already logged in**: Trying to login when already authenticated
-- **Not logged in**: Trying to access data without logging in first
-
-### Missing Credentials
-
-```python
-try:
-    strava = StravaCZ(username="user")  # Missing password
-except ValueError as e:
-    print(f"Error: {e}")  # "Username and password are required for login"
-
-try:
-    strava = StravaCZ(username="user", password="pass")  # Missing canteen_number
-except ValueError as e:
-    print(f"Error: {e}")  # "Canteen number is required for login"
-```
-
-### Checking Login Before Operations
-
-Most operations require authentication:
-
-```python
-strava = StravaCZ()  # Not logged in
-
-try:
-    strava.menu.fetch()
-except AuthenticationError as e:
-    print(f"Error: {e}")  # "User not logged in"
-```
-
-## Best Practices
-
-### 1. Use Environment Variables
-
-Don't hardcode credentials in your code:
+Read them from the environment, or from a file you have not committed:
 
 ```python
 import os
-from dotenv import load_dotenv
 from strava_cz import StravaCZ
 
-load_dotenv()
-
 strava = StravaCZ(
-    username=os.getenv("STRAVA_USERNAME"),
-    password=os.getenv("STRAVA_PASSWORD"),
-    canteen_number=os.getenv("STRAVA_CANTEEN_NUMBER")
+    os.environ["STRAVA_USERNAME"],
+    os.environ["STRAVA_PASSWORD"],
+    os.environ["STRAVA_CANTEEN"],
 )
 ```
 
-### 2. Always Logout
+The password is used for the login request and then discarded — it is never stored on
+the client or the user object.
 
-Use a `try-finally` block to ensure logout:
+## The user object
+
+`strava.user` is populated once login succeeds:
 
 ```python
-strava = None
+user = strava.user
+
+user.username        # "your.username"
+user.full_name       # "Vojtěch Nerad"
+user.email           # "you@example.com"
+user.balance         # 512.5   (a float, always)
+user.currency        # "Kč"
+user.canteen_name    # "Školní jídelna, Praha 5 - Smíchov"
+user.canteen_number  # "3753"
+user.id              # the canteen's internal account id
+user.is_logged_in    # True
+```
+
+`print(strava.user)` gives a readable summary.
+
+The balance is refreshed automatically after every ordering operation, from the value
+the API returns.
+
+> `user.sid` and `user.s5url` hold the session. They are excluded from the object's
+> `repr()` so they do not end up in logs by accident.
+
+## Logging out
+
+```python
+strava.logout()
+```
+
+This ends the session and clears both `user` and `menu` **in place**, so any reference
+you were already holding stays valid and correctly reports being logged out:
+
+```python
+user = strava.user
+strava.logout()
+assert user is strava.user
+assert user.is_logged_in is False
+```
+
+Calling `logout()` when not logged in does nothing and returns `True`.
+
+## Context manager
+
+Preferred, because it always cleans up:
+
+```python
+with StravaCZ("your.username", "YourPassword123", "3753") as strava:
+    strava.menu.fetch()
+    strava.menu.order_meals(5)
+# logged out, connection pool closed
+```
+
+## Failed logins
+
+Strava.cz answers a bad login with a non-standard **HTTP 555** and an error envelope,
+which the library turns into an exception:
+
+```python
+from strava_cz import AuthenticationError
+
 try:
-    strava = StravaCZ(username="...", password="...", canteen_number="3753")
-    # Do work...
-    strava.menu.fetch()
-    strava.menu.print()
-finally:
-    if strava and strava.user.is_logged_in:
-        strava.logout()
+    strava = StravaCZ("your.username", "wrong-password", "3753")
+except AuthenticationError as exc:
+    print(exc.message)  # the canteen's own wording
+    print(exc.code)     # 20
 ```
 
-### 3. Use Context Manager Pattern
+A login that returns success but no session id is also treated as a failure, so
+`is_logged_in` is never `True` without a usable session.
 
-Create a wrapper for automatic cleanup:
+## Client options
 
 ```python
-class StravaContext:
-    def __init__(self, username, password, canteen_number):
-        self.username = username
-        self.password = password
-        self.canteen_number = canteen_number
-        self.strava = None
-    
-    def __enter__(self):
-        self.strava = StravaCZ(
-            username=self.username,
-            password=self.password,
-            canteen_number=self.canteen_number
-        )
-        return self.strava
-    
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        if self.strava and self.strava.user.is_logged_in:
-            self.strava.logout()
-        return False
+import httpx
+from strava_cz import StravaCZ
 
-# Usage
-with StravaContext("user", "pass", "3753") as strava:
-    strava.menu.fetch()
-    strava.menu.print()
-# Automatically logs out
+strava = StravaCZ(
+    "your.username", "YourPassword123", "3753",
+    timeout=30.0,       # default: 15s, 10s to connect
+    retries=2,          # retries for connections that never got established
+    language="CS",      # `lang` sent with every request
+    base_url="https://app.strava.cz",
+)
+
+# Or bring your own client, for proxies or custom transports:
+strava = StravaCZ(client=httpx.Client(proxy="http://localhost:8080"))
 ```
 
-### 4. Handle Authentication Errors
+Requests always carry a timeout. If you supply your own `httpx.Client`, closing it is
+your responsibility — `strava.close()` leaves it alone.
 
-```python
-from strava_cz import StravaCZ, AuthenticationError
+## Sessions and rate limits
 
-def safe_login(username, password, canteen_number, max_retries=3):
-    for attempt in range(max_retries):
-        try:
-            strava = StravaCZ(
-                username=username,
-                password=password,
-                canteen_number=canteen_number
-            )
-            return strava
-        except AuthenticationError as e:
-            if attempt < max_retries - 1:
-                print(f"Login attempt {attempt + 1} failed. Retrying...")
-            else:
-                print(f"Login failed after {max_retries} attempts: {e}")
-                raise
-    return None
-```
-
-## API Request Flow
-
-Understanding the authentication flow:
-
-1. **Initialization**: Client created with credentials
-2. **Login Request**: POST to `/api/login` endpoint with credentials
-3. **Session Creation**: Server returns `sid` (session ID) and `s5url`
-4. **Authenticated Requests**: All subsequent requests include `sid` and `s5url`
-5. **Logout Request**: POST to `/api/logOut` endpoint
-6. **Session Termination**: Server invalidates the session
-
-## Security Considerations
-
-### Password Storage
-
-⚠️ **Important**: Passwords are sent as plaintext to the Strava.cz API. This is a limitation of the Strava.cz service itself.
-
-- Never commit credentials to version control
-- Use environment variables or secure credential storage
-- Be cautious when sharing code or logs
-
-### Session Security
-
-- Sessions are temporary and expire after inactivity
-- Always logout when done to invalidate the session
-- Don't share your `sid` - it provides full access to your account
-
-## Next Steps
-
-- Learn about the [Menu System](Menu-System)
-- Understand [User Class](User-Class) in detail
-- Explore [Error Handling](Error-Handling) strategies
+There is no documented rate limit, but the other end is a school canteen's server.
+Log in once and reuse the client rather than logging in per operation, and do not poll
+the menu in a tight loop.

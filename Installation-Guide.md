@@ -1,152 +1,65 @@
 # Installation Guide
 
-This guide will help you install and set up the strava-cz-python library.
-
 ## Requirements
 
-- **Python**: 3.9 or higher
-- **Dependencies**: 
-  - `requests` >= 2.25.0
+- **Python 3.10 or newer**
+- An account at a canteen that uses Strava.cz, and its canteen number
 
-## Installation Methods
+The only runtime dependency is [httpx](https://www.python-httpx.org/), which pip
+installs for you.
 
-### 1. Install from PyPI (Recommended)
-
-The simplest way to install the library is using pip:
+## Install from PyPI
 
 ```bash
 pip install strava-cz
 ```
 
-### 2. Install from Source
+Inside a virtual environment, which is what you usually want:
 
-If you want the latest development version:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install strava-cz
+```
+
+## Install from source
 
 ```bash
 git clone https://github.com/jsem-nerad/strava-cz-python.git
 cd strava-cz-python
-pip install -e .
+pip install -e ".[dev]"
 ```
 
-### 3. Install for Development
+The `dev` extra adds pytest, respx, ruff and mypy. See
+[Contributing](Contributing) for the workflow.
 
-If you plan to contribute or modify the library:
-
-```bash
-git clone https://github.com/jsem-nerad/strava-cz-python.git
-cd strava-cz-python
-pip install -e .[dev]
-```
-
-This installs additional development dependencies:
-- `pytest` - Testing framework
-- `pytest-cov` - Coverage reporting
-- `black` - Code formatter
-- `flake8` - Linter
-- `mypy` - Type checker
-
-## Virtual Environment Setup
-
-It's recommended to use a virtual environment:
-
-### Linux / macOS
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install strava-cz
-```
-
-### Windows
-
-```bash
-python -m venv venv
-venv\Scripts\activate
-pip install strava-cz
-```
-
-## Verify Installation
-
-Test that the library is installed correctly:
+## Verify the installation
 
 ```python
 import strava_cz
 
-print(strava_cz.__version__)  # Should print the version number
-
-# Check that main classes are available
-from strava_cz import StravaCZ, MealType, OrderType, Menu
-print("Installation successful!")
+print(strava_cz.__version__)
 ```
 
-## Environment Variables (Optional)
+## Finding your canteen number
 
-For convenience, you can set up environment variables for your credentials:
+The canteen number is the numeric id of your canteen in the Strava.cz system, and it is
+required — the library will not guess it.
 
-### Linux / macOS
+1. Open [app.strava.cz](https://app.strava.cz) and go to the login page.
+2. Search for your canteen by name.
+3. The number is shown next to the canteen, and appears in the URL when you select it.
 
-Create a `.env` file:
+It is the same value the web app sends as `cislo`.
 
-```bash
-STRAVA_USERNAME=your.username
-STRAVA_PASSWORD=YourPassword123
-STRAVA_CANTEEN_NUMBER=3753
-```
+## Type checking
 
-Then use with python-dotenv:
-
-```bash
-pip install python-dotenv
-```
+The package ships a `py.typed` marker, so mypy and Pyright pick up its annotations with
+no extra configuration:
 
 ```python
-import os
-from dotenv import load_dotenv
-from strava_cz import StravaCZ
+from strava_cz import Meal
 
-load_dotenv()
-
-strava = StravaCZ(
-    username=os.getenv("STRAVA_USERNAME"),
-    password=os.getenv("STRAVA_PASSWORD"),
-    canteen_number=os.getenv("STRAVA_CANTEEN_NUMBER")
-)
+def cheapest(meals: list[Meal]) -> Meal:
+    return min(meals, key=lambda meal: meal.price)
 ```
-
-### Windows
-
-Set environment variables in PowerShell:
-
-```powershell
-$env:STRAVA_USERNAME="your.username"
-$env:STRAVA_PASSWORD="YourPassword123"
-$env:STRAVA_CANTEEN_NUMBER="3753"
-```
-
-## Troubleshooting
-
-### Import Error
-
-If you get `ModuleNotFoundError: No module named 'strava_cz'`:
-- Ensure you activated your virtual environment
-- Try reinstalling: `pip uninstall strava-cz && pip install strava-cz`
-
-### Version Conflicts
-
-If you have dependency conflicts:
-```bash
-pip install --upgrade strava-cz
-```
-
-### SSL Certificate Errors
-
-If you encounter SSL certificate errors, ensure your Python installation has up-to-date SSL certificates:
-```bash
-pip install --upgrade certifi
-```
-
-## Next Steps
-
-- Read the [Quick Start Guide](Quick-Start) to begin using the library
-- Learn about [Authentication](Authentication) and login process
-- Explore the [Menu System](Menu-System) documentation

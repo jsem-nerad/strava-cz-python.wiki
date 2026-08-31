@@ -1,248 +1,146 @@
-# Quick Start Guide
+# Quick Start
 
-Get started with strava-cz-python in just a few minutes!
+Everything you need to order lunch from Python.
 
-## Basic Example
+## Log in
 
 ```python
-from strava_cz import StravaCZ, MealType, OrderType
+from strava_cz import StravaCZ
 
-# Create client and login
-strava = StravaCZ(
-    username="your.username",
-    password="YourPassword123",
-    canteen_number="3753"  # Required parameter
-)
-
-# Display user information
+strava = StravaCZ("your.username", "YourPassword123", "3753")
 print(strava.user)
-print(f"Balance: {strava.user.balance} {strava.user.currency}")
-
-# Fetch and display menu
-strava.menu.fetch()
-strava.menu.print()
-
-# Get orderable meals as list
-meals = strava.menu.get_meals()
-print(f"Available meals: {len(meals)}")
-
-# Order meals by ID
-strava.menu.order_meals(3, 6)
-
-# Check if a meal is ordered
-if strava.menu.is_ordered(3):
-    print("Meal 3 is ordered")
-
-# Cancel meal orders
-strava.menu.cancel_meals(3)
-
-# Logout
-strava.logout()
 ```
 
-## Step-by-Step Breakdown
+```
+Vojtěch Nerad (your.username)
+  Email:   you@example.com
+  Balance: 512.50 Kč
+  Canteen: Školní jídelna, Praha 5 - Smíchov
+```
 
-### 1. Import Required Classes
+Better still, use it as a context manager — it logs out and closes the connection pool
+for you, even if something raises:
 
 ```python
-from strava_cz import StravaCZ, MealType, OrderType
+with StravaCZ("your.username", "YourPassword123", "3753") as strava:
+    ...
 ```
 
-- `StravaCZ` - Main API client
-- `MealType` - Enum for meal types (SOUP, MAIN)
-- `OrderType` - Enum for order types (NORMAL, RESTRICTED, OPTIONAL)
+## Fetch the menu
 
-### 2. Create Client and Login
-
-```python
-strava = StravaCZ(
-    username="your.username",
-    password="YourPassword123",
-    canteen_number="3753"
-)
-```
-
-The client automatically logs in when credentials are provided. The `canteen_number` is **required** - it identifies your specific school canteen.
-
-### 3. Access User Information
-
-```python
-print(strava.user.full_name)      # Full name
-print(strava.user.email)          # Email address
-print(strava.user.balance)        # Account balance
-print(strava.user.currency)       # Currency (usually "Kč")
-print(strava.user.canteen_name)   # Canteen name
-```
-
-### 4. Fetch Menu
+Nothing is loaded until you ask for it:
 
 ```python
 strava.menu.fetch()
-```
-
-This downloads the menu data from the server. You must call this before accessing menu items.
-
-### 5. Display Menu
-
-```python
-# Print formatted menu
 strava.menu.print()
-
-# Get menu information
-print(f"Menu: {strava.menu}")  # Shows number of days and meals
-print(f"Days: {len(strava.menu)}")  # Number of orderable days
 ```
 
-### 6. Work with Meals
-
-```python
-# Get all orderable meals (default)
-meals = strava.menu.get_meals()
-
-# Get only main dishes
-main_meals = strava.menu.get_meals(meal_types=[MealType.MAIN])
-
-# Get only soups
-soups = strava.menu.get_meals(meal_types=[MealType.SOUP])
-
-# Get ordered meals only
-ordered = strava.menu.get_meals(ordered=True)
-
-# Get unordered meals only
-unordered = strava.menu.get_meals(ordered=False)
+```
+Thu 03.09.2026
+  [-]   86 Polévka      Bramborová                                   (0 Kč)  - this item cannot be ordered separately
+  [ ]    5 Oběd 1       Kuřecí kostky na paprice, těstoviny, čaj     (50 Kč)
+  [ ]    6 Oběd 2       Zapečené těstoviny se šunkou, salát          (50 Kč)
 ```
 
-### 7. Access Meals by Days
+The marks are `[x]` ordered, `[ ]` orderable, `[-]` blocked — with the reason spelled out.
+
+## Look around
 
 ```python
-# Get meals grouped by days
+from strava_cz import MealType
+
+# Everything, grouped by day or flat
 days = strava.menu.get_days()
+meals = strava.menu.get_meals()
 
-for day in days:
-    print(f"Date: {day['date']}")
-    for meal in day['meals']:
-        print(f"  - {meal['name']} ({meal['price']} Kč)")
-```
+# Only what you can actually order right now
+orderable = strava.menu.get_meals(orderable=True)
 
-### 8. Order and Cancel Meals
-
-```python
-# Order meals by ID
-strava.menu.order_meals(3, 6)
-
-# Cancel meal orders
-strava.menu.cancel_meals(3, 6)
-
-# Check if meal is ordered
-is_ordered = strava.menu.is_ordered(3)
-```
-
-### 9. Logout
-
-```python
-strava.logout()
-```
-
-## Finding Meal IDs
-
-Each meal has a unique ID that changes daily. To find meal IDs:
-
-```python
-strava.menu.fetch()
-
-# Print menu with IDs
-for day in strava.menu.get_days():
-    print(f"\n{day['date']}:")
-    for meal in day['meals']:
-        print(f"  ID: {meal['id']} - {meal['name']}")
-```
-
-## Error Handling Example
-
-```python
-from strava_cz import (
-    StravaCZ,
-    AuthenticationError,
-    InvalidMealTypeError,
-    InsufficientBalanceError,
-    StravaAPIError
+# Only main dishes, only this week
+lunches = strava.menu.get_meals(
+    meal_types=[MealType.MAIN],
+    orderable=True,
+    date_from="2026-09-07",
+    date_to="2026-09-11",
 )
+
+for meal in lunches:
+    print(f"{meal.date}  [{meal.id}]  {meal.name}  {meal.price} Kč")
+```
+
+`Menu` behaves like a sequence of days:
+
+```python
+print(len(strava.menu))          # number of days with meals
+print(strava.menu[0].date)       # first day
+
+for day in strava.menu:
+    print(day.date, len(day.meals))
+```
+
+## Order
+
+```python
+result = strava.menu.order_meals(5, 9)
+print(result)          # "2 changed"
+print(result.changed)  # (5, 9)
+```
+
+The library stages both meals, saves once, then re-fetches the menu to confirm the
+canteen really recorded them. If anything fails, the staged changes are discarded and
+nothing is saved.
+
+## Cancel
+
+```python
+strava.menu.cancel_meals(5, 9)
+```
+
+## Handle the obvious failures
+
+```python
+from strava_cz import InsufficientBalanceError, MealNotOrderableError
 
 try:
-    strava = StravaCZ(
-        username="your.username",
-        password="YourPassword123",
-        canteen_number="3753"
-    )
-    
-    strava.menu.fetch()
-    strava.menu.order_meals(3, 6)
-    
-except AuthenticationError as e:
-    print(f"Login failed: {e}")
-except InvalidMealTypeError as e:
-    print(f"Invalid meal type: {e}")
-except InsufficientBalanceError as e:
-    print(f"Not enough balance: {e}")
-except StravaAPIError as e:
-    print(f"API error: {e}")
-finally:
-    if strava.user.is_logged_in:
-        strava.logout()
+    strava.menu.order_meals(5)
+except MealNotOrderableError as exc:
+    print(f"Cannot order this: {exc.reason.description}")
+except InsufficientBalanceError:
+    print(f"Only {strava.user.balance} Kč left")
 ```
 
-## Complete Working Example
+## Put together
 
 ```python
-from strava_cz import StravaCZ, MealType, OrderType
+import os
+from strava_cz import MealType, StravaCZ
 
-def main():
-    # Login
-    strava = StravaCZ(
-        username="your.username",
-        password="YourPassword123",
-        canteen_number="3753"
-    )
-    
-    print(f"Logged in as: {strava.user.full_name}")
-    print(f"Balance: {strava.user.balance} Kč\n")
-    
-    # Fetch menu
+with StravaCZ(
+    os.environ["STRAVA_USERNAME"],
+    os.environ["STRAVA_PASSWORD"],
+    os.environ["STRAVA_CANTEEN"],
+) as strava:
     strava.menu.fetch()
-    
-    # Get next 3 days with main dishes
-    days = strava.menu.get_days(meal_types=[MealType.MAIN])[:3]
-    
-    print("Next 3 days menu:")
-    meal_ids_to_order = []
-    
-    for day in days:
-        print(f"\n{day['date']}:")
-        for meal in day['meals']:
-            print(f"  [{meal['id']}] {meal['name']} - {meal['price']} Kč")
-            if not meal['ordered']:
-                meal_ids_to_order.append(meal['id'])
-    
-    # Order first meal from each day
-    if meal_ids_to_order[:3]:
-        print(f"\nOrdering meals: {meal_ids_to_order[:3]}")
-        strava.menu.order_meals(*meal_ids_to_order[:3])
-        print("Meals ordered successfully!")
-    
-    # Show updated balance
-    print(f"New balance: {strava.user.balance} Kč")
-    
-    # Logout
-    strava.logout()
-    print("Logged out")
 
-if __name__ == "__main__":
-    main()
+    # Order the first available "Oběd 1" on every day that has nothing ordered yet
+    for day in strava.menu.get_days():
+        if day.ordered:
+            continue
+        choice = next(
+            (m for m in day.orderable if m.type is MealType.MAIN and m.variant == "Oběd 1"),
+            None,
+        )
+        if choice:
+            strava.menu.order_meals(choice.id)
+            print(f"Ordered {choice.name} for {choice.date}")
 ```
 
-## Next Steps
+## Where next
 
-- Learn more about [Menu System](Menu-System) and data structures
-- Understand [Meal Types and Orders](Meal-Types-and-Orders)
-- Explore [Filtering and Queries](Filtering-and-Queries)
-- Read about [Error Handling](Error-Handling) best practices
+- [Menu System](Menu-System) — everything the menu can tell you
+- [Ordering Meals](Ordering-Meals) — transactions, duplicates, partial failures
+- [Error Handling](Error-Handling) — the full exception hierarchy
+
+> **A note on meal ids.** A meal's `id` is the API's `veta` field. It identifies a meal
+> within the currently published menu only, and changes whenever the canteen republishes
+> it. Always take ids from a fresh `menu.fetch()`, never from a hard-coded list.

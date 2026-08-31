@@ -1,451 +1,206 @@
 # Menu System
 
-The Menu System is the core of the strava-cz-python library. This guide explains how the `Menu` class works and how to interact with menu data.
+The menu is reached as `strava.menu`. It holds the canteen's published menu as
+[`Day`](#the-day-object) objects, each holding [`Meal`](#the-meal-object) objects.
 
-## Overview
+## Fetching
 
-The `Menu` class is an independent component that:
-- Fetches menu data from the API
-- Processes and filters meal information
-- Provides ordering and cancellation functionality
-- Maintains a reference to the parent `StravaCZ` client
-
-## Accessing the Menu
-
-The menu is accessed through the `strava.menu` property:
-
-```python
-from strava_cz import StravaCZ
-
-strava = StravaCZ(username="...", password="...", canteen_number="3753")
-
-# Access menu
-menu = strava.menu
-```
-
-## Fetching Menu Data
-
-Before accessing menu items, you must fetch the data:
+Nothing is loaded until you ask:
 
 ```python
 strava.menu.fetch()
 ```
 
-This method:
-- Downloads menu data from the API
-- Parses and processes the data
-- Filters out invalid entries (empty meals, holidays, etc.)
-- Returns `self` for method chaining
+`fetch()` returns the menu, so you can chain:
 
-**Method chaining example:**
 ```python
-strava.menu.fetch().print()  # Fetch and immediately print
+days = strava.menu.fetch().get_days()
 ```
 
-## Menu Data Structure
-
-### Internal Storage
-
-The menu stores all meals internally in a single list grouped by date:
+Using the menu before fetching raises rather than quietly returning an empty list:
 
 ```python
-# Internal structure (simplified)
-[
-    {
-        "date": "2025-11-15",
-        "ordered": False,  # True if any meal is ordered
-        "meals": [
-            {
-                "id": 75,
-                "type": MealType.SOUP,
-                "orderType": OrderType.NORMAL,
-                "name": "Vývar s kuskusem",
-                "price": 0.0,
-                "ordered": False,
-                "alergens": "01 -Obiloviny obsahující lepek|06 -Sójové boby|",
-                "forbiddenAlergens": "",
-                "date": "2025-11-15"
-            },
-            # ... more meals
-        ]
-    },
-    # ... more days
-]
+from strava_cz import MenuNotFetchedError
+
+try:
+    strava.menu.get_days()
+except MenuNotFetchedError:
+    strava.menu.fetch()
 ```
 
-### Meal Data Fields
+`strava.menu.fetched` tells you which state you are in.
 
-Each meal contains:
+Re-fetching replaces everything, and the library does it automatically after every
+ordering operation so the local copy never drifts from the canteen's.
 
-| Field | Type | Description | Example |
-|-------|------|-------------|---------|
-| `id` | `int` | Unique meal identifier | `75` |
-| `type` | `MealType` | Meal type enum | `MealType.SOUP` or `MealType.MAIN` |
-| `orderType` | `OrderType` | Order restriction type | `OrderType.NORMAL` |
-| `name` | `str` | Meal name | `"Vývar s kuskusem"` |
-| `price` | `float` | Meal price | `40.0` |
-| `ordered` | `bool` | Order status | `True` / `False` |
-| `alergens` | `str` | Allergen information | `"01 -Obiloviny|"` |
-| `forbiddenAlergens` | `str` | Forbidden allergens | `""` |
-| `date` | `str` | Meal date | `"2025-11-15"` |
-
-## Retrieving Menu Data
-
-The Menu class provides two main methods for data retrieval:
-
-### 1. Get Days (`get_days()`)
-
-Returns meals grouped by date:
+## The `Meal` object
 
 ```python
-# Get all orderable days
-days = strava.menu.get_days()
-
-# Iterate through days
-for day in days:
-    print(f"Date: {day['date']}")
-    print(f"Ordered: {day['ordered']}")
-    for meal in day['meals']:
-        print(f"  - {meal['name']}")
+meal = strava.menu.get_by_id(5)
 ```
 
-**Parameters:**
-- `meal_types: Optional[List[MealType]]` - Filter by meal types
-- `order_types: Optional[List[OrderType]]` - Filter by order types (default: `[OrderType.NORMAL]`)
-- `ordered: Optional[bool]` - Filter by order status
+| attribute | type | meaning |
+|---|---|---|
+| `id` | `int` | Identifier used for ordering (the API's `veta`) |
+| `date` | `datetime.date` | The day it is served |
+| `type` | `MealType` | `SOUP`, `MAIN` or `UNKNOWN` |
+| `variant` | `str` | The canteen's label, e.g. `"Oběd 1"` |
+| `name` | `str` | What is being served |
+| `price` | `float` | Price in the account's currency |
+| `ordered` | `bool` | Whether it is currently ordered |
+| `can_order` | `bool` | Whether it can be ordered right now |
+| `can_cancel` | `bool` | Whether an existing order can be cancelled |
+| `order_restriction` | `Restriction` | Why it cannot be ordered |
+| `cancel_restriction` | `Restriction` | Why it cannot be cancelled |
+| `allergens` | `tuple[Allergen, ...]` | `(code, name)` pairs |
+| `deadline` | `datetime \| None` | When ordering closes |
+| `raw` | `dict` | The untouched API record |
 
-**Examples:**
+Meals are frozen dataclasses: you can compare them, put them in sets, and you cannot
+change them by accident.
+
 ```python
-# Only orderable meals (default)
-normal_days = strava.menu.get_days()
+print(meal)        # [5] Kuřecí kostky na paprice (50) - not ordered
+print(meal.name, meal.price, meal.date.strftime("%d.%m."))
 
-# Include restricted and optional meals
-all_days = strava.menu.get_days(
-    order_types=[OrderType.NORMAL, OrderType.RESTRICTED, OrderType.OPTIONAL]
-)
+for code, name in meal.allergens:
+    print(f"{code}: {name}")
+```
 
-# Only soups
-soup_days = strava.menu.get_days(meal_types=[MealType.SOUP])
+`raw` is the escape hatch. Anything the library does not model is still there:
 
-# Only ordered days
-ordered_days = strava.menu.get_days(ordered=True)
+```python
+print(meal.raw["alergeny_text"])
+print(meal.raw["omezeniObj"])
+```
 
-# Unordered main dishes
-unordered_main = strava.menu.get_days(
-    meal_types=[MealType.MAIN],
-    ordered=False
+## The `Day` object
+
+| attribute | type | meaning |
+|---|---|---|
+| `date` | `datetime.date` | The day |
+| `meals` | `tuple[Meal, ...]` | Its meals, in the order the API returned them |
+| `ordered` | `bool` | Whether at least one meal is ordered |
+| `orderable` | `tuple[Meal, ...]` | The meals that can be ordered right now |
+| `no_school` | `bool` | Whether the canteen cooks that day |
+| `day_code` | `str` | The raw day-level code (`omezeniObj.den`) |
+
+```python
+day = strava.menu.get_by_date("2026-09-07")
+
+print(day)                       # 2026-09-07 (3 meals)
+print(len(day))                  # 3
+for meal in day:                 # days iterate over their meals
+    print(meal.name)
+```
+
+## Filtering
+
+`get_days()` returns days, `get_meals()` returns the same selection flattened. Both take
+the same keyword arguments, and all of them default to "do not filter".
+
+```python
+strava.menu.get_days(
+    meal_types=None,        # e.g. [MealType.MAIN]
+    orderable=None,         # True / False
+    ordered=None,           # True / False
+    date_from=None,         # date or "YYYY-MM-DD"
+    date_to=None,           # inclusive
+    include_no_school=False,
 )
 ```
 
-### 2. Get Meals (`get_meals()`)
-
-Returns a flat list of all meals:
+**Nothing is hidden by default** except days the canteen does not cook on. Every
+published meal comes back, and each one tells you whether it can be ordered. This is a
+deliberate change from v0.2.0, whose default silently dropped meals it classified as
+restricted — and misclassified about a quarter of them.
 
 ```python
-# Get all orderable meals
-meals = strava.menu.get_meals()
+from strava_cz import MealType
 
-# Iterate through meals
-for meal in meals:
-    print(f"{meal['date']}: {meal['name']} - {meal['price']} Kč")
-```
+# Everything
+all_meals = strava.menu.get_meals()
 
-**Parameters:**
-- `meal_types: Optional[List[MealType]]` - Filter by meal types
-- `order_types: Optional[List[OrderType]]` - Filter by order types (default: `[OrderType.NORMAL]`)
-- `ordered: Optional[bool]` - Filter by order status
+# Just what you can order now
+orderable = strava.menu.get_meals(orderable=True)
 
-**Examples:**
-```python
-# All orderable meals
-meals = strava.menu.get_meals()
+# Just what you cannot, to find out why
+for meal in strava.menu.get_meals(orderable=False):
+    print(meal.name, "-", meal.order_restriction.description)
 
-# Only main dishes
-main_meals = strava.menu.get_meals(meal_types=[MealType.MAIN])
+# Main dishes only
+lunches = strava.menu.get_meals(meal_types=[MealType.MAIN])
 
-# Only ordered meals
-ordered = strava.menu.get_meals(ordered=True)
+# Already ordered
+mine = strava.menu.get_meals(ordered=True)
 
-# Unordered soups
-unordered_soups = strava.menu.get_meals(
-    meal_types=[MealType.SOUP],
-    ordered=False
+# A date range
+week = strava.menu.get_days(date_from="2026-09-07", date_to="2026-09-11")
+
+# Filters combine
+choices = strava.menu.get_meals(
+    meal_types=[MealType.MAIN], orderable=True, ordered=False, date_from="2026-09-07"
 )
 ```
 
-## Helper Methods
+Days that end up with no matching meals drop out of the result, so
+`get_days(meal_types=[MealType.SOUP], orderable=True)` is empty in a canteen where soup
+is never separately orderable.
 
-### Get by Date
+### Days with no school
 
-Find meals for a specific date:
-
-```python
-date_menu = strava.menu.get_by_date("2025-11-15")
-
-if date_menu:
-    print(f"Meals for {date_menu['date']}:")
-    for meal in date_menu['meals']:
-        print(f"  - {meal['name']}")
-else:
-    print("No meals found for this date")
-```
-
-### Get by ID
-
-Find a specific meal by ID:
+Holidays and closure days are excluded unless you ask for them. They carry no meals —
+the canteen fills those slots with placeholder rows such as `"Nevaří se"`, which the
+library does not present as food:
 
 ```python
-meal = strava.menu.get_by_id(75)
-
-if meal:
-    print(f"Found: {meal['name']}")
-    print(f"Type: {meal['type'].value}")
-    print(f"Price: {meal['price']} Kč")
-else:
-    print("Meal not found")
+closed = [d for d in strava.menu.get_days(include_no_school=True) if d.no_school]
+for day in closed:
+    print(f"No school on {day.date}")
 ```
 
-### Check Order Status
-
-Check if a meal is ordered:
+## Lookups
 
 ```python
-if strava.menu.is_ordered(75):
-    print("Meal 75 is ordered")
-else:
-    print("Meal 75 is not ordered")
+strava.menu.get_by_id(5)              # Meal, or None
+strava.menu.get_by_date("2026-09-07") # Day, or None
+strava.menu.get_by_date(datetime.date(2026, 9, 7))
+strava.menu.is_ordered(5)             # bool; raises MealNotFoundError for unknown ids
+5 in strava.menu                      # bool, never raises
 ```
 
-## Displaying Menu
+`is_ordered()` raising for an unknown id is intentional: silently answering `False` for
+an id that does not exist hides typos and stale ids.
 
-### Print Method
+## Sequence behaviour
 
-Display a formatted menu:
+`Menu` behaves like the list of days you would get from `get_days()`:
+
+```python
+len(strava.menu)          # number of days with meals
+strava.menu[0]            # first Day
+strava.menu[:3]           # first three days
+for day in strava.menu:
+    ...
+repr(strava.menu)         # Menu(days=20, meals=57, orderable=36)
+```
+
+## Printing
 
 ```python
 strava.menu.print()
+strava.menu.print(orderable=True)                    # takes the same filters
+strava.menu.print(meal_types=[MealType.MAIN])
 ```
 
-**Output example:**
-```
-2025-11-15:
-  - 75 Vývar s kuskusem (Polévka) - [Not ordered]
-  - 1 Čočka s uzeným masem (Hlavní jídlo) - [Ordered]
-  - 2 Čočka s vejcem (Hlavní jídlo) - [Not ordered]
-
-2025-11-16:
-  - 80 Hovězí polévka (Polévka) - [Not ordered]
-  - 5 Kuřecí steak (Hlavní jídlo) - [Not ordered]
-```
-
-By default, `print()` shows only orderable meals (`OrderType.NORMAL`).
-
-## Magic Methods
-
-The Menu class supports Python's magic methods for convenient access:
-
-### String Representation
+## Raw data and parse warnings
 
 ```python
-print(strava.menu)
-# Output: Menu(days=5, meals=15)
-
-print(repr(strava.menu))
-# Output: Menu(days=5, meals=15)
+strava.menu.raw_data          # the decoded objednavky response, untouched
+strava.menu.parse_warnings    # rows the parser could not use
 ```
 
-### Iteration
-
-Iterate directly over orderable days:
-
-```python
-for day in strava.menu:
-    print(f"{day['date']}: {len(day['meals'])} meals")
-```
-
-Equivalent to:
-```python
-for day in strava.menu.get_days():
-    print(f"{day['date']}: {len(day['meals'])} meals")
-```
-
-### Length
-
-Get the number of orderable days:
-
-```python
-num_days = len(strava.menu)
-print(f"Menu has {num_days} orderable days")
-```
-
-### Indexing
-
-Access days by index:
-
-```python
-# First day
-first_day = strava.menu[0]
-
-# Last day
-last_day = strava.menu[-1]
-
-# First three days
-first_three = strava.menu[:3]
-```
-
-## Automatic Filtering
-
-The Menu class automatically filters out:
-
-1. **Empty meals** - Meals with no description or generic names
-2. **Holidays** - Days marked with "VP" (vacation period)
-3. **Unknown types** - Meals that don't match SOUP or MAIN categories
-
-### Order Types Explained
-
-Each meal has an `orderType` based on API restrictions:
-
-| OrderType | Symbol | Meaning | Can Order? |
-|-----------|--------|---------|------------|
-| `NORMAL` | Empty | Regular orderable meal | ✅ Yes |
-| `RESTRICTED` | "CO" | Too late to order/change | ❌ No |
-| `OPTIONAL` | "T" | Optional/not ordered usually | ✅ Yes |
-
-**Default behavior:** Only `NORMAL` meals are returned unless you explicitly request other types.
-
-```python
-# Default - only NORMAL
-normal = strava.menu.get_meals()
-
-# Include all types
-all_meals = strava.menu.get_meals(
-    order_types=[OrderType.NORMAL, OrderType.RESTRICTED, OrderType.OPTIONAL]
-)
-```
-
-## Raw Data Access
-
-Access the raw API response:
-
-```python
-strava.menu.fetch()
-
-# Raw data from API
-raw = strava.menu.raw_data
-
-# Example structure
-# {
-#     "table0": [...],  # Day 1 meals
-#     "table1": [...],  # Day 2 meals
-#     ...
-# }
-```
-
-⚠️ **Note**: The raw data structure is complex and not recommended for general use. Use the provided methods instead.
-
-## Refreshing Menu Data
-
-The menu data is automatically refreshed after ordering or canceling meals:
-
-```python
-strava.menu.fetch()
-# ... data is current ...
-
-strava.menu.order_meals(3)
-# Menu is automatically refreshed after ordering
-
-# Manual refresh if needed
-strava.menu.fetch()
-```
-
-## Performance Considerations
-
-### Caching
-
-The Menu stores processed data in memory. Multiple calls to `get_days()` or `get_meals()` don't re-fetch from the API - they filter the stored data.
-
-```python
-strava.menu.fetch()  # Fetches from API
-
-# These are fast - use stored data
-meals1 = strava.menu.get_meals()
-meals2 = strava.menu.get_meals(meal_types=[MealType.MAIN])
-days = strava.menu.get_days()
-```
-
-### When to Re-fetch
-
-Re-fetch when:
-- You need up-to-date meal availability
-- After ordering/canceling (done automatically)
-- When checking for menu updates from other devices
-
-```python
-# Initial fetch
-strava.menu.fetch()
-
-# ... time passes ...
-
-# Refresh to get latest data
-strava.menu.fetch()
-```
-
-## Best Practices
-
-### 1. Always Fetch Before Use
-
-```python
-# ✅ Good
-strava.menu.fetch()
-meals = strava.menu.get_meals()
-
-# ❌ Bad - no data available
-meals = strava.menu.get_meals()  # Returns empty list
-```
-
-### 2. Use Appropriate Filter Method
-
-```python
-# ✅ Good - Use get_days() when you need day grouping
-for day in strava.menu.get_days():
-    print(f"\n{day['date']}")
-    for meal in day['meals']:
-        print(f"  {meal['name']}")
-
-# ✅ Good - Use get_meals() for flat list
-all_meals = strava.menu.get_meals()
-print(f"Total: {len(all_meals)} meals")
-```
-
-### 3. Check for Empty Results
-
-```python
-meals = strava.menu.get_meals(meal_types=[MealType.SOUP])
-
-if not meals:
-    print("No soups available")
-else:
-    print(f"Found {len(meals)} soups")
-```
-
-### 4. Use Helper Methods
-
-```python
-# ✅ Good - Use helper methods
-meal = strava.menu.get_by_id(75)
-
-# ❌ Bad - Manual search
-meal = None
-for day in strava.menu.get_days():
-    for m in day['meals']:
-        if m['id'] == 75:
-            meal = m
-            break
-```
-
-## Next Steps
-
-- Learn about [Meal Types and Orders](Meal-Types-and-Orders)
-- Explore [Filtering and Queries](Filtering-and-Queries)
-- Read about [Ordering Meals](Ordering-Meals)
-- Check the [Menu Class API Reference](Menu-Class)
+A row with an unreadable date or a shape the parser does not recognise is skipped and
+recorded in `parse_warnings` rather than taking the whole fetch down. If you see
+warnings, the API has probably changed — please
+[open an issue](https://github.com/jsem-nerad/strava-cz-python/issues).

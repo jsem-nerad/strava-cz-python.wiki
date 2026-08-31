@@ -1,81 +1,63 @@
-# Strava.cz Python API - Wiki
+# strava-cz-python
 
-Welcome to the **strava-cz-python** library documentation! This is a high-level Python API for interacting with the Strava.cz web application (Czech school canteen ordering system).
+A Python client for **[Strava.cz](https://app.strava.cz)**, the ordering system used by
+Czech school canteens. It talks directly to the web app's internal JSON API — no browser,
+no HTML scraping.
 
-## 📚 Table of Contents
-
-### Getting Started
-- **[Installation Guide](Installation-Guide)** - How to install and set up the library
-- **[Quick Start](Quick-Start)** - Get up and running in 5 minutes
-- **[Authentication](Authentication)** - Login, logout, and session management
-
-### Core Concepts
-- **[Menu System](Menu-System)** - Understanding the Menu class and meal data structure
-- **[Meal Types and Orders](Meal-Types-and-Orders)** - MealType and OrderType enums explained
-
-### Advanced Usage
-- **[Ordering Meals](Ordering-Meals)** - How to order and cancel meals
-- **[Error Handling](Error-Handling)** - Understanding exceptions and error recovery
-
-### Development
-- **[API Internals](API-Internals)** - Understanding the Strava.cz API endpoints
-- **[Contributing](Contributing)** - How to contribute to the project
-- **[Changelog](https://github.com/jsem-nerad/strava-cz-python/blob/main/CHANGELOG.md)** - Version history and breaking changes
-
-
-### Migration
-- **[Migration Guide v0.2.0](Migration-Guide-v0.2.0)** - Upgrading from v0.1.x to v0.2.0
-
-## 🚀 Quick Example
-
-```python
-from strava_cz import StravaCZ, MealType, OrderType
-
-# Login
-strava = StravaCZ(
-    username="your.username",
-    password="YourPassword123",
-    canteen_number="3753"
-)
-
-# Get menu
-strava.menu.fetch()
-strava.menu.print()
-
-# Order meals
-strava.menu.order_meals(3, 6)
-
-# Logout
-strava.logout()
+```bash
+pip install strava-cz
 ```
 
-## 📦 Features
+```python
+from strava_cz import StravaCZ
 
-- ✅ **Authentication System** - Login/logout functionality
-- ✅ **Menu Browsing** - Fetch and display canteen menu
-- ✅ **Meal Ordering** - Order and cancel meals by ID
-- ✅ **Smart Filtering** - Filter meals by type, order status, and more
-- ✅ **Automatic Validation** - Duplicate detection, type checking, balance verification
-- ✅ **Error Handling** - Comprehensive exception system
-- ✅ **Balance Tracking** - Real-time account balance monitoring
+with StravaCZ("your.username", "YourPassword123", "3753") as strava:
+    strava.menu.fetch()
+    strava.menu.print()
+    strava.menu.order_meals(5, 9)
+```
 
-## 🔗 Links
+## Documentation
 
-- **GitHub Repository**: [jsem-nerad/strava-cz-python](https://github.com/jsem-nerad/strava-cz-python)
-- **PyPI Package**: [strava-cz](https://pypi.org/project/strava-cz/)
-- **Issue Tracker**: [GitHub Issues](https://github.com/jsem-nerad/strava-cz-python/issues)
+### Getting started
+- **[Installation Guide](Installation-Guide)** — installing and setting up
+- **[Quick Start](Quick-Start)** — up and running in five minutes
+- **[Authentication](Authentication)** — logging in, sessions and account data
 
-## 📄 License
+### Core concepts
+- **[Menu System](Menu-System)** — the `Menu`, `Day` and `Meal` objects, and filtering
+- **[Meals and Restrictions](Meals-and-Restrictions)** — `MealType`, `Restriction`, and
+  how the canteen decides what you may order
 
-This project is licensed under the GPL-3.0-or-later License.
+### Using it
+- **[Ordering Meals](Ordering-Meals)** — ordering, cancelling, and reading the result
+- **[Error Handling](Error-Handling)** — the exception hierarchy and how to recover
 
-## ⚠️ Current Version
+### Development
+- **[API Internals](API-Internals)** — the Strava.cz endpoints, reverse engineered
+- **[Contributing](Contributing)** — how to work on the library
+- **[Changelog](https://github.com/jsem-nerad/strava-cz-python/blob/main/CHANGELOG.md)**
 
-**v0.2.0** - This version includes breaking changes from v0.1.x. See the [Migration Guide](Migration-Guide-v0.2.0) for details.
+## What it does
 
+- Login and logout, with session handling
+- Fetching and filtering the menu by meal type, date and orderability
+- Ordering and cancelling meals as one transaction, with the result verified
+- Telling you *why* a meal cannot be ordered — deadline passed, no school, and so on
+- Account balance tracking
+- Full type annotations, shipped with `py.typed`
+
+## Links
+
+- **GitHub**: [jsem-nerad/strava-cz-python](https://github.com/jsem-nerad/strava-cz-python)
+- **PyPI**: [strava-cz](https://pypi.org/project/strava-cz/)
+- **Issues**: [bug reports and feature requests](https://github.com/jsem-nerad/strava-cz-python/issues)
+
+## Licence
+
+[GPL-3.0-or-later](https://github.com/jsem-nerad/strava-cz-python/blob/main/LICENSE)
 
 ## AI usage
 
-These wiki pages have been created and formated by an LLM
-
-Tato wiki dokumentace byla vytvorena a formatovana za pomoci LLM
+Parts of this documentation were written with the help of an LLM, and reviewed before
+publishing.
