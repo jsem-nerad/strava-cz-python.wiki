@@ -126,7 +126,6 @@ Open items from the README:
 
 - Login rate limiting
 - A debug/log mode
-- Support for the *burza* (the canteen's meal exchange)
 - An async client
 
 Also genuinely useful: recordings from canteens whose menus differ from the ones already
