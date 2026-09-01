@@ -29,7 +29,22 @@ first API call.
 
 ## Keeping credentials out of your code
 
-Read them from the environment, or from a file you have not committed:
+The tidiest way is a stored profile. It keeps the username and canteen number in a
+config file and the password in the operating system's keyring, so nothing sensitive is
+in your source or your shell history:
+
+```python
+from strava_cz import StravaCZ
+
+with StravaCZ.from_profile("skola") as strava:   # omit the name for the default
+    strava.menu.fetch()
+```
+
+Create it once with `strava-cz profile add skola --username ... --canteen ...`. Full
+details, including what happens on a machine with no keyring, are in
+[Profiles](Profiles).
+
+Otherwise, read them from the environment, or from a file you have not committed:
 
 ```python
 import os

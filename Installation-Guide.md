@@ -14,6 +14,17 @@ installs for you.
 pip install strava-cz
 ```
 
+That gives you the library and the `strava-cz` command. The command works on its own,
+but to have it remember passwords in the operating system's credential store add the
+`cli` extra:
+
+```bash
+pip install "strava-cz[cli]"
+```
+
+Without it, a stored profile reads its password from `$STRAVA_CZ_PASSWORD` or asks for
+it each time — see [Profiles](Profiles).
+
 Inside a virtual environment, which is what you usually want:
 
 ```bash
@@ -39,6 +50,11 @@ The `dev` extra adds pytest, respx, ruff and mypy. See
 import strava_cz
 
 print(strava_cz.__version__)
+```
+
+```bash
+strava-cz --version
+python -m strava_cz --version    # same thing, if the script directory is not on PATH
 ```
 
 ## Finding your canteen number

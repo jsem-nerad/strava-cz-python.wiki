@@ -14,7 +14,10 @@ StravaError
 ├── MealNotFoundError         .meal_id
 ├── MealNotOrderableError     .meal_id, .reason, .action
 ├── DuplicateMealError
-└── MenuNotFetchedError
+├── MenuNotFetchedError
+└── ProfileError
+    ├── ProfileNotFoundError  .name
+    └── KeyringUnavailableError
 ```
 
 ```python
@@ -141,6 +144,31 @@ if meal and meal.can_order:
 
 Only raised with `strict_duplicates=True`, when two chosen meals compete for the same
 slot. See [Ordering Meals](Ordering-Meals).
+
+### `ProfileError` and friends
+
+Raised by the profile store rather than by the canteen — see [Profiles](Profiles).
+`ProfileNotFoundError` means no such profile (or no default is set), and
+`KeyringUnavailableError` means this machine has no usable credential store, with a
+message that lists the alternatives. Plain `ProfileError` covers the rest: a bad profile
+name, a corrupt store file, or a password that cannot be found anywhere.
+
+```python
+from strava_cz import (
+    KeyringUnavailableError,
+    ProfileNotFoundError,
+    StravaCZ,
+)
+
+try:
+    strava = StravaCZ.from_profile("skola")
+except ProfileNotFoundError:
+    print("Run: strava-cz profile add skola --username ... --canteen ...")
+except KeyringUnavailableError as exc:
+    print(exc)   # says what to use instead on a headless machine
+```
+
+On the command line all three exit with code 6.
 
 ### `MenuNotFetchedError`
 

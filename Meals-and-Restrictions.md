@@ -94,7 +94,7 @@ The canteen reports restrictions per meal in the API's `omezeniObj` object:
 | `obj` | one meal | may it be ordered → `can_order` |
 | `zm` | one meal | may an order be changed → `can_cancel` |
 | `bur` | one meal | is it on the canteen's exchange (not modelled yet) |
-| `den` | the whole day | a day-level code → `Day.day_code` |
+| `den` | the whole day | a day-level code → `Day.status` |
 
 An empty string in `obj` or `zm` means "allowed"; any other value is a single letter
 naming the reason — `"C"` deadline passed, `"I"` never separately orderable, `"V"` no
@@ -106,6 +106,7 @@ The raw values are always available:
 ```python
 print(meal.raw["omezeniObj"])   # {'den': '', 'obj': '', 'zm': '', 'bur': 'C'}
 print(day.day_code)             # '' or 'VP' or 'T'
+print(day.status)               # DayStatus.NORMAL
 ```
 
 > **Why this matters.** Versions up to 0.2.0 read only the day-level `den` field and
@@ -114,6 +115,38 @@ print(day.day_code)             # '' or 'VP' or 'T'
 > menus where `den` was set on every meal the library returned an *empty* menu. If you
 > are upgrading and your menu suddenly has more days in it, that is why. See
 > [API Internals](API-Internals) for the full picture.
+
+## Days the canteen does not order for you
+
+`den` has its own enum, `DayStatus`, because it says something about the day rather than
+about a meal:
+
+| value | meaning |
+|---|---|
+| `NORMAL` | an ordinary day |
+| `NOT_AUTO_ORDERED` | the canteen's standing order skips this day |
+| `NO_SCHOOL` | the canteen does not cook |
+| `CLOSED` | the day's deadline has passed |
+| `UNKNOWN` | a code this library does not recognise |
+
+`NOT_AUTO_ORDERED` (`den: "T"`) is the one worth knowing about. **It does not restrict
+anything** — those meals have `obj: ""` and `can_order` is `True`. It means the canteen
+will not order that day on your behalf, so unless you order it yourself, nothing
+arrives. Typically it is the weekday the school does not teach.
+
+```python
+day = strava.menu.get_by_date("2026-09-04")
+day.auto_ordered      # False - nothing will appear here on its own
+day.orderable         # ...but these meals can still be ordered
+
+# What an automatic ordering tool should look at
+strava.menu.get_meals(auto_ordered=True, orderable=True)
+
+# The days a human has to decide about
+strava.menu.get_days(auto_ordered=False)
+```
+
+Nothing is hidden by default: these are ordinary orderable days.
 
 ## Soup
 

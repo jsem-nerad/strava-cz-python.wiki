@@ -5,7 +5,14 @@ Czech school canteens. It talks directly to the web app's internal JSON API — 
 no HTML scraping.
 
 ```bash
-pip install strava-cz
+pip install strava-cz          # the library
+pip install "strava-cz[cli]"   # ...plus secure password storage for the command
+```
+
+```bash
+strava-cz profile add skola --username your.username --canteen 3753
+strava-cz menu --week
+strava-cz order 37
 ```
 
 ```python
@@ -23,6 +30,7 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
 - **[Installation Guide](Installation-Guide)** — installing and setting up
 - **[Quick Start](Quick-Start)** — up and running in five minutes
 - **[Authentication](Authentication)** — logging in, sessions and account data
+- **[Profiles](Profiles)** — stored logins, and where the password is kept
 
 ### Core concepts
 - **[Menu System](Menu-System)** — the `Menu`, `Day` and `Meal` objects, and filtering
@@ -30,6 +38,7 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
   how the canteen decides what you may order
 
 ### Using it
+- **[Command Line](CLI)** — the `strava-cz` command, its filters, JSON output and exit codes
 - **[Ordering Meals](Ordering-Meals)** — ordering, cancelling, and reading the result
 - **[Error Handling](Error-Handling)** — the exception hierarchy and how to recover
 
@@ -44,7 +53,10 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
 - Fetching and filtering the menu by meal type, date and orderability
 - Ordering and cancelling meals as one transaction, with the result verified
 - Telling you *why* a meal cannot be ordered — deadline passed, no school, and so on
+- Marking the days the canteen does *not* order for you, which are still orderable by hand
 - Account balance tracking
+- A `strava-cz` command with readable output for people and JSON for scripts
+- Profiles, so credentials are typed once and the password lives in the OS keyring
 - Full type annotations, shipped with `py.typed`
 
 ## Links

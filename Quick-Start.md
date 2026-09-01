@@ -26,6 +26,17 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
     ...
 ```
 
+Better again, keep the credentials out of the source entirely. Store them once —
+`strava-cz profile add skola --username your.username --canteen 3753` — and then:
+
+```python
+with StravaCZ.from_profile("skola") as strava:
+    ...
+```
+
+The password goes to the operating system's keyring, not into any file this library
+writes. See [Profiles](Profiles).
+
 ## Fetch the menu
 
 Nothing is loaded until you ask for it:
@@ -144,3 +155,14 @@ with StravaCZ(
 > **A note on meal ids.** A meal's `id` is the API's `veta` field. It identifies a meal
 > within the currently published menu only, and changes whenever the canteen republishes
 > it. Always take ids from a fresh `menu.fetch()`, never from a hard-coded list.
+
+## Without writing any Python
+
+Everything above is also a command. See [Command Line](CLI).
+
+```bash
+strava-cz menu --week --orderable
+strava-cz order 37 --dry-run
+strava-cz order 37
+strava-cz --json ordered | jq '.total_price'
+```

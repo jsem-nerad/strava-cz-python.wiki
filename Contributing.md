@@ -14,10 +14,10 @@ cd strava-cz-python
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
-pip install -e ".[dev]"
+pip install -e ".[dev,cli]"
 ```
 
-Python 3.10 or newer. The `dev` extra brings pytest, respx, ruff and mypy.
+Python 3.10 or newer. The `dev` extra brings pytest, respx, ruff, mypy and keyring.
 
 The documentation you are reading is a separate git repository. Clone it next to the
 code — `wiki/` is in `.gitignore`, so it will not be committed to the main repository:

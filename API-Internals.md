@@ -39,6 +39,12 @@ The status alone is not enough — check `state`. Known numbers:
 |---|---|---|
 | 20 | Unknown user, wrong password, or blocked account | `AuthenticationError` |
 | 35 | Not enough money on the account | `InsufficientBalanceError` |
+| 43 | Server overloaded, try again in a few minutes | `StravaAPIError` |
+
+Code 43 turned up while logging in repeatedly from a script — "The service is currently
+overloaded, please try again in a few minutes" — so it looks more like rate limiting
+than genuine load. It is not mapped to its own exception yet; it arrives as a plain
+`StravaAPIError` with `.code == 43`.
 
 ## `POST /api/login`
 
@@ -139,13 +145,14 @@ naming the reason:
 | `"I"` | cannot be ordered on its own — typically soup, included with the main dish |
 | `"V"` | no cooking that day |
 
-Verified against a live account (31 days, 113 meals), and it lines up exactly with
+Verified against a live account (32 days, 118 meals), and it lines up exactly with
 `casKonec`:
 
 | situation | `obj` | `zm` | `bur` | `den` |
 |---|---|---|---|---|
 | deadline still open | `""` | `""` | `"C"` | `""` |
-| deadline passed | `"C"` | `"C"` | `"!"` | `""` |
+| deadline passed | `"C"` | `"C"` | `"!"` | `""` or `"CO"` |
+| not ordered automatically | `""` | `""` | `"C"` | `"T"` |
 | holiday / no cooking | `"V"` | `""` | `"V"` | `"VP"` |
 | soup (always) | `"I"` | `"I"` | `"I"` | — |
 
@@ -154,17 +161,36 @@ Verified against a live account (31 days, 113 meals), and it lines up exactly wi
 `den` describes the **day**, not the meal, and cannot be used to decide whether
 something can be ordered:
 
+| value | meaning | `DayStatus` |
+|---|---|---|
+| `""` | ordinary day | `NORMAL` |
+| `"T"` | the canteen does not order this day automatically | `NOT_AUTO_ORDERED` |
+| `"VP"` | holiday or closure | `NO_SCHOOL` |
+| `"CO"` | the day's deadline has passed | `CLOSED` |
+
 - `"VP"` — holiday or closure. That day's rows are placeholders named `"Nevaří se"` or
   `"Státní svátek"`, not real meals.
-- `"T"` — seen on days whose meals all have `obj: ""`, i.e. perfectly orderable. What
-  the letter stands for is still unknown.
-- `"CO"` — seen on an older build (app version 5.13) for a day past its deadline. The
-  newer build (5.15) sends `den: ""` with `obj: "C"` in the same situation.
+- `"T"` — **the canteen's standing order does not cover this day.** Its meals carry
+  `obj: ""` and can be ordered by hand like any other; they simply never appear on
+  their own. In practice this is the weekday the school does not teach.
+- `"CO"` — a day past its deadline, whose meals carry `obj: "C"`. Builds differ: 5.13
+  and some 5.15 canteens send `"CO"`, others leave `den` empty and say it only in
+  `obj`, so `obj` is the only reliable source.
+
+**Evidence for `"T"`**, from a live account over 32 days and 118 meals:
+
+- `"T"` appeared on 6 days and **every one of them was a Friday**; never on any other
+  weekday.
+- Every one of those days had mains with `obj: ""` — orderable.
+- Across the window where the standing order had run, **each Monday-to-Thursday day had
+  exactly one meal ordered and every `"T"` Friday had none**.
+- A `"T"` row differs from an ordinary row in `omezeniObj.den` and in nothing else —
+  same price, same deadline, same fields.
 
 > Versions of this library up to 0.2.0 classified meals from `den` alone. That hid
 > orderable days carrying `"T"`, and on a 5.13-style menu it returned an *empty* menu.
-> Since 0.3.0 orderability comes from `obj` and `zm`, and `den` is exposed as
-> `Day.day_code` for anyone who wants to investigate.
+> Since 0.3.0 orderability comes from `obj` and `zm`, while `den` is parsed into
+> `Day.status` (and kept raw in `Day.day_code`).
 
 ### Unpublished slots
 
@@ -252,7 +278,6 @@ The response body is the bare JSON literal `true` — not an object. Code that d
 
 ## Still unknown
 
-- What `den: "T"` and the older `den: "CO"` actually mean.
 - The `burza` fields and the whole meal-exchange feature.
 - `environment`, `podminka`, `ignoreCert` and `xml` — accepted, but effect unknown.
 - Ordering more than one portion (`pocet` greater than 1).

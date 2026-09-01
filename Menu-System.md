@@ -82,7 +82,9 @@ print(meal.raw["omezeniObj"])
 | `meals` | `tuple[Meal, ...]` | Its meals, in the order the API returned them |
 | `ordered` | `bool` | Whether at least one meal is ordered |
 | `orderable` | `tuple[Meal, ...]` | The meals that can be ordered right now |
-| `no_school` | `bool` | Whether the canteen cooks that day |
+| `no_school` | `bool` | Whether the canteen does not cook that day |
+| `auto_ordered` | `bool` | Whether the canteen orders that day for you |
+| `status` | `DayStatus` | What the canteen says about the day as a whole |
 | `day_code` | `str` | The raw day-level code (`omezeniObj.den`) |
 
 ```python
@@ -104,6 +106,7 @@ strava.menu.get_days(
     meal_types=None,        # e.g. [MealType.MAIN]
     orderable=None,         # True / False
     ordered=None,           # True / False
+    auto_ordered=None,      # True / False - picks whole days
     date_from=None,         # date or "YYYY-MM-DD"
     date_to=None,           # inclusive
     include_no_school=False,
@@ -127,6 +130,10 @@ orderable = strava.menu.get_meals(orderable=True)
 # Just what you cannot, to find out why
 for meal in strava.menu.get_meals(orderable=False):
     print(meal.name, "-", meal.order_restriction.description)
+
+# The days nothing arrives on unless you order it yourself
+for day in strava.menu.get_days(auto_ordered=False):
+    print(day.date, "- order it yourself or go hungry")
 
 # Main dishes only
 lunches = strava.menu.get_meals(meal_types=[MealType.MAIN])
