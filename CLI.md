@@ -8,9 +8,11 @@ same command serves a terminal and a cron job.
 pip install "strava-cz[cli]"
 ```
 
-The `[cli]` extra pulls in [keyring](https://pypi.org/project/keyring/) so passwords can
-be stored in the operating system's own credential store. The command itself works
-without it — see [Profiles](Profiles) — and needs nothing beyond the standard library.
+The `[cli]` extra pulls in [keyring](https://pypi.org/project/keyring/), so passwords can
+go to the operating system's credential store, and
+[cryptography](https://pypi.org/project/cryptography/), so that on a machine without one
+they can be encrypted into the profile file instead. The command itself works without
+either — see [Profiles](Profiles) — and needs nothing beyond the standard library.
 
 `python -m strava_cz` does the same thing, for when the script directory is not on
 `PATH`.
@@ -23,7 +25,9 @@ strava-cz menu --week
 ```
 
 `--verify` logs in once to check the credentials before storing them, so a typo is
-caught now rather than the next morning.
+caught now rather than the next morning. The password goes to the OS keyring, or, on a
+machine that has none, is encrypted into the profile file under a passphrase you choose
+— the command says which, and `--secret` lets you insist. See [Profiles](Profiles).
 
 Without a profile you can pass the credentials directly, with the password coming from
 `$STRAVA_CZ_PASSWORD` or a prompt:
@@ -263,3 +267,10 @@ environment variable:
 
 `$STRAVA_CZ_PASSWORD_<PROFILE>` beats `$STRAVA_CZ_PASSWORD`, which beats whatever the
 profile has stored — so one job can drive several accounts without editing any profile.
+
+For an encrypted profile, set `$STRAVA_CZ_PASSPHRASE_<PROFILE>` (or
+`$STRAVA_CZ_PASSPHRASE`) instead and let the stored password stay encrypted on disk:
+
+```cron
+15 7 * * 1-5  STRAVA_CZ_PASSPHRASE_SKOLA=... /usr/local/bin/strava-cz --json -p skola ordered >> ~/lunch.log 2>&1
+```

@@ -15,8 +15,8 @@ pip install strava-cz
 ```
 
 That gives you the library and the `strava-cz` command. The command works on its own,
-but to have it remember passwords in the operating system's credential store add the
-`cli` extra:
+but to have it *remember* passwords — in the operating system's credential store, or
+encrypted in the profile file on a machine that has no such store — add the `cli` extra:
 
 ```bash
 pip install "strava-cz[cli]"

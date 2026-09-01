@@ -17,7 +17,8 @@ StravaError
 ├── MenuNotFetchedError
 └── ProfileError
     ├── ProfileNotFoundError  .name
-    └── KeyringUnavailableError
+    ├── KeyringUnavailableError
+    └── EncryptionUnavailableError
 ```
 
 ```python
@@ -148,10 +149,12 @@ slot. See [Ordering Meals](Ordering-Meals).
 ### `ProfileError` and friends
 
 Raised by the profile store rather than by the canteen — see [Profiles](Profiles).
-`ProfileNotFoundError` means no such profile (or no default is set), and
-`KeyringUnavailableError` means this machine has no usable credential store, with a
-message that lists the alternatives. Plain `ProfileError` covers the rest: a bad profile
-name, a corrupt store file, or a password that cannot be found anywhere.
+`ProfileNotFoundError` means no such profile (or no default is set).
+`KeyringUnavailableError` means this machine has no usable credential store, and
+`EncryptionUnavailableError` that `cryptography` is not installed to encrypt with
+instead; both messages list the ways out. Plain `ProfileError` covers the rest: a bad
+profile name, a corrupt store file, a wrong passphrase, or a password that cannot be
+found anywhere.
 
 ```python
 from strava_cz import (

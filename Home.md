@@ -56,7 +56,8 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
 - Marking the days the canteen does *not* order for you, which are still orderable by hand
 - Account balance tracking
 - A `strava-cz` command with readable output for people and JSON for scripts
-- Profiles, so credentials are typed once and the password lives in the OS keyring
+- Profiles, so credentials are typed once and the password lives in the OS keyring — or
+  encrypted in the profile file, on a server that has no keyring
 - Full type annotations, shipped with `py.typed`
 
 ## Links
