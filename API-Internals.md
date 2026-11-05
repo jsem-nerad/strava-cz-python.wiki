@@ -229,6 +229,11 @@ All of this was measured on a live account on 2026-11-05:
   way to see what is really saved, and it **renumbers the menu**. Stages, saves and plain
   fetches leave the numbers alone, and neither session's activity moves the other's.
 
+The canteen also edits a published menu in place. Between 11:37 and 11:45 on 2026-11-05 it
+fixed typos in dish names, added " - V" to meatless ones and removed a run of `O4` rows,
+which also changes the numbering. Orders stayed on their `datum` and `druh`, so a key still
+named the same slot, but a stored dish name no longer matched. Compare names loosely.
+
 So a fetch in the same session can't prove a save happened: it would show a save that did
 nothing as a success. `verify_saved=True`, and the `strava-cz` command always, reset first.
 
@@ -250,7 +255,7 @@ nothing as a success. `verify_saved=True`, and the `strava-cz` command always, r
 canteen numbers the whole menu afresh at every login and at every reset, with the menu
 unchanged. Seen live on 2026-11-05, one day's Oběd 2 was `10` in one numbering and `31` in
 another, chosen with no pattern we could find. Only those two appeared in about 50 logins and
-resets on that account, but nothing says there can't be more. `datum` plus `druh` is what
+resets on that account before the menu itself was edited, but nothing says there can't be more. `datum` plus `druh` is what
 stays put, and the library builds `Meal.key` from them.
 
 `pocet` is `"1"` to order and `"0"` to cancel. The response reports the state of every
