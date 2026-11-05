@@ -17,10 +17,12 @@ strava.menu.cancel_meals(5, 9)
 Both take any number of meal ids or keys, and both return an
 [`OrderResult`](#the-orderresult-object).
 
-> Meal ids come from the API's `veta` field and are only valid for the login that fetched
-> them, because the canteen numbers the menu afresh at every login. Anything that crosses
-> a login has to use `meal.key` (`"2026-09-21:O1"`), which `order_meals()` and
-> `cancel_meals()` accept in place of an id. Results name each meal the way you did.
+> Meal ids come from the API's `veta` field and are only valid until the canteen next
+> renumbers the menu, which it does at every login and whenever the session is reset. A
+> rollback resets it. After a reset a number you read earlier is refused with
+> `MenuNotFetchedError` until you call `fetch()`, because it could be another meal by then.
+> `meal.key` (`"2026-09-21:O1"`) keeps working, and `order_meals()` and `cancel_meals()`
+> accept it in place of an id. Results name each meal the way you did.
 
 ## How a transaction works
 
@@ -32,8 +34,20 @@ Ordering is not a single request. The library:
 3. **Saves** all of them with a single `saveOrders` request.
 4. **Re-fetches** the menu and confirms each meal really changed, looking it up by its key.
 
-If any step fails, the staged changes are discarded through the canteen's own reload
-endpoint and nothing is saved — you never end up with half an order committed.
+What a failure leaves behind depends on where it happens:
+
+| step that fails | what is on the account | what you get |
+|---|---|---|
+| staging, by default | nothing changed; staged changes are discarded | the original error |
+| staging, `continue_on_error=True` | the other meals are saved | the meal in `failed`, or in `changed` if the stage reached the canteen and only its answer was lost |
+| the canteen refuses the save | nothing changed | the refusal, saying "Nothing was saved" |
+| the save's answer never arrives | read back to find out | a normal result if it landed, otherwise the error saying "Nothing was saved" |
+| ...and it can't be read back either | **unknown** | `OrderNotConfirmedError` |
+| reading back after a good save | **probably saved** | `OrderNotConfirmedError` saying the canteen accepted it |
+
+`OrderNotConfirmedError` carries `.changed` and `.unconfirmed`, and is raised with
+`continue_on_error=True` as well, because it means the whole batch is in doubt. **Don't
+treat it as a failed order and retry blindly: fetch the menu and look.**
 
 **Nothing to change means nothing is sent.** Ordering a meal you already ordered, or
 calling `order_meals()` with no arguments, performs no API request at all:
@@ -139,7 +153,11 @@ print(strava.user.balance)          # 462.5
 It is always a `float`, so you can do arithmetic on it directly.
 
 If the account cannot cover an order the canteen refuses it and the library raises
-`InsufficientBalanceError`, rolling the transaction back:
+`InsufficientBalanceError`, rolling the transaction back. This isn't only a prepaid
+problem: an account invoiced monthly that sits at `0.00` has no headroom either, and was
+seen refusing a meal on an empty day with code 35, "Zákaz přihlášení pod limit konta".
+Swapping one meal for another nets to zero and goes through, and cancelling a meal frees
+its price for another order.
 
 ```python
 from strava_cz import InsufficientBalanceError
@@ -153,14 +171,26 @@ except InsufficientBalanceError as exc:
 ## Verification
 
 The canteen's response to `saveOrders` is not proof that anything changed, so the
-library re-fetches the menu and checks. A meal that the canteen accepted but did not
-actually record raises:
+library re-fetches the menu and checks. A meal the check doesn't find raises, naming
+whatever did change:
 
 ```
-StravaAPIError: The canteen accepted the request but meal 5 is still not ordered
+OrderNotConfirmedError: The canteen accepted the request but meal 5 is still not ordered
 ```
 
 There is no need to call `fetch()` yourself afterwards — the menu is already current.
+
+**By default this reads the login's own copy of the orders**, which already shows staged
+changes, so it can't catch a save that quietly did nothing. `verify_saved=True` resets the
+session first and reads the canteen's records:
+
+```python
+result = strava.menu.order_meals("2026-09-21:O2", verify_saved=True)
+```
+
+It costs one more request and renumbers the menu, so numbers you read earlier are refused
+until the next `fetch()`. That is why it isn't the default in the library. Keys aren't
+affected, and the `strava-cz` command always verifies this way.
 
 ## Ordering a whole week
 

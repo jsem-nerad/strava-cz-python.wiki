@@ -18,6 +18,23 @@ new, and `order_meals()`, `cancel_meals()`, `is_ordered()` and `in` take a key a
 an id. The check after a write looks each meal up by its key, and reports the write as
 unconfirmed if that slot has gone.
 
+**A live test on a real account found the rest.**
+
+- A session reset renumbers the menu too, and a rollback resets. A retry in the same login
+  could order another meal on another day, so a number read before a reset is now refused
+  with `MenuNotFetchedError` until you `fetch()`. Keys keep working.
+- A failure during a write now tells the truth about the account. A timeout on the save reads
+  back what happened, and when that isn't possible the new `OrderNotConfirmedError` says so.
+- Each login reads its own copy of the orders, so the old check after a write couldn't see a
+  save that did nothing. `verify_saved=True` checks the canteen's records, and the command
+  always does.
+- With `--continue-on-error` the exit code was always 4. It is now 5 for money and 1 for a
+  network or canteen failure.
+- `--dry-run` now predicts the real call, including that one refusal stops a batch without
+  `--continue-on-error`.
+- An expired session is now `AuthenticationError` (API code 15), and `logout()` no longer
+  leaves a client that refuses to log in again.
+
 ## 0.4.0
 
 A `strava-cz` command and stored profiles. The library API is unchanged from 0.3.0.

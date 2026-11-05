@@ -10,7 +10,8 @@ StravaError
 ├── StravaAPIError            .code, .status_code, .payload
 │   ├── AuthenticationError
 │   │   └── NotLoggedInError
-│   └── InsufficientBalanceError
+│   ├── InsufficientBalanceError
+│   └── OrderNotConfirmedError .changed, .unconfirmed
 ├── MealNotFoundError         .meal_id
 ├── MealNotOrderableError     .meal_id, .reason, .action
 ├── DuplicateMealError
@@ -57,7 +58,9 @@ specific exceptions; anything else arrives as a `StravaAPIError` with `code` set
 
 ### `AuthenticationError`
 
-Login rejected, or the session is no longer valid.
+Login rejected (API code 20), or the session is no longer valid (API code 15, which is what
+the canteen answers for an expired or logged-out session). Log in again; `logout()` on such
+a session just clears the client.
 
 ```python
 from strava_cz import AuthenticationError
@@ -98,11 +101,29 @@ except InsufficientBalanceError as exc:
     print(f"{exc.message} - you have {strava.user.balance} {strava.user.currency}")
 ```
 
+### `OrderNotConfirmedError`
+
+A change may be on the account and can't be confirmed, or the canteen accepted it and the
+menu doesn't show it. The usual cause is a timeout at the wrong moment. Unlike every other
+error here it does **not** mean nothing happened:
+
+```python
+from strava_cz import OrderNotConfirmedError
+
+try:
+    strava.menu.order_meals("2026-09-21:O2", "2026-09-22:O2")
+except OrderNotConfirmedError as exc:
+    print(exc.changed)       # confirmed as changed
+    print(exc.unconfirmed)   # ("2026-09-21:O2", ...) may or may not have changed
+    strava.menu.fetch()      # look before trying again
+```
+
 ### `MealNotFoundError`
 
 No meal with that id or key is in the fetched menu. A number is usually stale: the
-canteen numbers its menu afresh at every login, so one kept from an earlier login means
-nothing now. Use `meal.key` for anything that outlives a login.
+canteen numbers its menu afresh at every login and every session reset, so one kept from
+earlier can mean nothing now, or another meal. Use `meal.key` for anything that outlives
+one fetch.
 
 ```python
 from strava_cz import MealNotFoundError
@@ -111,7 +132,7 @@ try:
     strava.menu.order_meals(999999)
 except MealNotFoundError as exc:
     print(exc.meal_id)
-    strava.menu.fetch()   # numbers change at every login; get this login's own
+    strava.menu.fetch()   # numbers change at every login and reset; get the current ones
 ```
 
 ### `MealNotOrderableError`
@@ -218,7 +239,9 @@ StravaAPIError: 'objednavky' returned 502 with a non-JSON body: '<html>Bad Gatew
 ## Recovering from a failed transaction
 
 By default a failed order rolls back and re-raises, so the canteen keeps the state it
-had. Your local menu is refreshed as part of that, so you can simply look again:
+had. Your local menu is refreshed as part of that, so you can simply look again. The
+rollback renumbers the menu, so fetch before using numbers rather than keys; if the refresh
+itself failed, the menu raises `MenuNotFetchedError` until you do:
 
 ```python
 from strava_cz import StravaError

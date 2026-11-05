@@ -122,21 +122,31 @@ strava-cz order 2026-09-21:O1 2026-09-21:O2 --strict-duplicates
 ```
 
 Both commands run as **one transaction**: every meal is staged, the changes are saved
-together, and the result is checked against a freshly fetched menu. If anything fails
-the staged changes are rolled back and nothing is saved. If there is nothing to change,
-no request is sent at all.
+together, and the result is read back from the canteen's records. If a step fails before
+the save, the staged changes are rolled back and nothing is saved. If the save's answer is
+lost, the command reads back what happened. If there is nothing to change, no request is
+sent at all.
+
+Exit code 1 from a write doesn't always mean nothing happened. When the canteen accepted
+the save but it can't be confirmed, the message says so and `--json` names the meals in
+`error.unconfirmed` and `error.changed`. **Check with `strava-cz ordered` before retrying.**
 
 - `--dry-run` resolves the ids and prints what would change — including meals that are
   already in the wanted state and two meals competing for the same slot — **without
   sending a single write**. It is the safe way to check a script before letting it run.
   With `--json`, `meals` carries the full record of each meal it would order, name included.
+  It answers for the flags you give it: without `--continue-on-error` one refusal stops the
+  whole batch, so `would_change` is then empty and the meals held back are in `blocked`, with
+  the same exit code as the real call. What it can't know is the account's limit: if the
+  balance would go below zero it warns and gives `balance_after`, because the canteen may
+  refuse with exit code 5, but it still exits 0.
 - `--continue-on-error` orders what can be ordered and reports the rest, instead of
   rolling everything back at the first failure.
 - `--strict-duplicates` fails when two chosen meals compete for the same slot (same day,
   same kind). By default the first one wins and the rest are skipped with a warning.
 
 ```
-$ strava-cz order 2026-09-25:O1 2026-09-25:O2 2026-09-21:PO 2026-09-21:O2 2030-01-01:O1 --dry-run
+$ strava-cz order 2026-09-25:O1 2026-09-25:O2 2026-09-21:PO 2026-09-21:O2 2030-01-01:O1 --dry-run --continue-on-error
 dry run - nothing was sent to the canteen
 
 would order:
@@ -231,14 +241,19 @@ letters. The session id and the password never appear in any payload.
 | 5 | not enough money on the account |
 | 6 | a profile or keyring problem |
 
+With `--continue-on-error` the code still tells you the worst of what happened: 5 if any
+meal was refused for money, otherwise 1 if the canteen or the network failed on any of them,
+otherwise 4 if only some meals were refused or not found. A session that ended stops the
+batch with 3 and nothing saved.
+
 ```bash
-if ! strava-cz --json order 2026-09-21:O1 > result.json; then
-    case $? in
-        5) echo "top up the account" ;;
-        4) echo "that meal is not available" ;;
-        *) echo "something else went wrong" ;;
-    esac
-fi
+strava-cz --json order 2026-09-21:O1 > result.json
+case $? in
+    0) ;;
+    5) echo "top up the account" ;;
+    4) echo "that meal is not available" ;;
+    *) echo "something else went wrong" ;;
+esac
 ```
 
 ## Colour

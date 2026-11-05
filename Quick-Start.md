@@ -97,9 +97,10 @@ print(result)          # "2 changed"
 print(result.changed)  # (5, 9)
 ```
 
-The library stages both meals, saves once, then re-fetches the menu to confirm the
-canteen really recorded them. If anything fails, the staged changes are discarded and
-nothing is saved.
+The library stages both meals, saves once, then re-fetches the menu to confirm them. If
+staging fails, the staged changes are discarded and nothing is saved. A timeout during the
+save itself is different, and [Ordering Meals](Ordering-Meals#how-a-transaction-works) says
+what you get then.
 
 ## Cancel
 
@@ -152,11 +153,10 @@ with StravaCZ(
 - [Ordering Meals](Ordering-Meals) — transactions, duplicates, partial failures
 - [Error Handling](Error-Handling) — the full exception hierarchy
 
-> **A note on meal ids.** A meal's `id` is the API's `veta` field and only holds for the
-> login that fetched it: the canteen numbers the menu afresh at every login, so the same
-> number can be another meal after logging in again. For anything that outlives a login,
-> keep `meal.key` instead, the day and the slot (`"2026-09-21:O1"`). `order_meals()` and
-> `cancel_meals()` take either.
+> **A note on meal ids.** A meal's `id` is the API's `veta` field and only holds until the
+> canteen renumbers the menu, at every login and session reset, so the same number can be
+> another meal afterwards. For anything that outlives one fetch, keep `meal.key` instead,
+> the day and the slot (`"2026-09-21:O1"`). `order_meals()` and `cancel_meals()` take either.
 
 ## Without writing any Python
 

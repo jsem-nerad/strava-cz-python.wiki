@@ -41,7 +41,7 @@ meal = strava.menu.get_by_id(5)
 
 | attribute | type | meaning |
 |---|---|---|
-| `id` | `int` | Identifier used for ordering (the API's `veta`). Only valid for the login that fetched it |
+| `id` | `int` | Identifier used for ordering (the API's `veta`). Only valid until the menu is renumbered, at the next login or session reset |
 | `key` | `str` | The day and the slot, e.g. `"2026-09-21:O1"`. Means the same in every login |
 | `kind_code` | `str` | The canteen's code for the slot (the API's `druh`), e.g. `"O1"` |
 | `date` | `datetime.date` | The day it is served |

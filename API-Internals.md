@@ -37,14 +37,18 @@ The status alone is not enough — check `state`. Known numbers:
 
 | `number` | meaning | library exception |
 |---|---|---|
+| 9 | "Unknown backend error S5", seen for a `veta` that isn't in the menu | `StravaAPIError` |
+| 15 | The session is over: logged out, expired, or an unknown `sid` | `AuthenticationError` |
 | 20 | Unknown user, wrong password, or blocked account | `AuthenticationError` |
-| 35 | Not enough money on the account | `InsufficientBalanceError` |
+| 35 | Refused for money, including below the account's limit on an invoiced account | `InsufficientBalanceError` |
 | 43 | Server overloaded, try again in a few minutes | `StravaAPIError` |
 
 Code 43 turned up while logging in repeatedly from a script — "The service is currently
 overloaded, please try again in a few minutes" — so it looks more like rate limiting
-than genuine load. It is not mapped to its own exception yet; it arrives as a plain
-`StravaAPIError` with `.code == 43`.
+than genuine load. On 2026-11-05 it came after 24 logins in five minutes, then after 12
+logins in five minutes ten minutes later, then after 3 logins 40 seconds apart: whatever
+it counts recovers slowly, and waiting ten minutes doesn't reset it. It is not mapped to
+its own exception yet; it arrives as a plain `StravaAPIError` with `.code == 43`.
 
 ## `POST /api/login`
 
@@ -117,7 +121,7 @@ Fields that matter on a meal:
 | `cena` | price, as a string | `"50.00"` |
 | `alergeny` | `[code, name]` pairs | `[["04","Ryby"]]` |
 | `pocet` | 0 not ordered, 1 ordered | `0` |
-| `veta` | **the id used for ordering**, valid only for this login: see below the table | `"7"` |
+| `veta` | **the id used for ordering**, valid only until the menu is renumbered: see [Ordering](#ordering) | `"7"` |
 | `casKonec` | when ordering closes | `"2026-09-14T15:00:00"` |
 | `omezeniObj` | what you may do with it — see below | |
 
@@ -212,6 +216,22 @@ Ordering takes two steps, with the change only provisional in between:
 `nactiVlastnostiPA` reloads state from the server and discards anything provisional,
 which is what this library uses to roll back a failed transaction.
 
+### Each login works on its own copy
+
+All of this was measured on a live account on 2026-11-05:
+
+- A login gets **a private copy of the orders**, and `objednavky` reads that copy. A
+  staged meal shows as ordered in the same session before anything is saved, and a change
+  saved by another session doesn't show at all.
+- `pridejJidloS5` changes only the copy. **Only `saveOrders` reaches the canteen's
+  records**, and logging out drops whatever wasn't saved.
+- `nactiVlastnostiPA` with `resetTables` reloads the copy from the records, so it is the
+  way to see what is really saved, and it **renumbers the menu**. Stages, saves and plain
+  fetches leave the numbers alone, and neither session's activity moves the other's.
+
+So a fetch in the same session can't prove a save happened: it would show a save that did
+nothing as a success. `verify_saved=True`, and the `strava-cz` command always, reset first.
+
 ### `POST /api/pridejJidloS5`
 
 ```json
@@ -226,11 +246,12 @@ which is what this library uses to roll back a failed transaction.
 }
 ```
 
-`veta` has to come from this login's own `objednavky` response. The canteen numbers the
-whole menu afresh per session: the numbering holds across repeated fetches in one login
-and differs between logins, with the menu unchanged (seen live on 2026-11-05, where one
-day's Oběd 2 was `10` in one login and `31` in another). `datum` plus `druh` is what stays
-put, and the library builds `Meal.key` from them.
+`veta` has to come from an `objednavky` response read since the last renumbering. The
+canteen numbers the whole menu afresh at every login and at every reset, with the menu
+unchanged. Seen live on 2026-11-05, one day's Oběd 2 was `10` in one numbering and `31` in
+another, chosen with no pattern we could find. Only those two appeared in about 50 logins and
+resets on that account, but nothing says there can't be more. `datum` plus `druh` is what
+stays put, and the library builds `Meal.key` from them.
 
 `pocet` is `"1"` to order and `"0"` to cancel. The response reports the state of every
 meal that day plus the new balance in `konto`.
@@ -248,8 +269,8 @@ meal that day plus the new balance in `konto`.
 }
 ```
 
-Returns the current orders and the balance. **It is not proof the order stuck** — this
-library re-fetches the menu afterwards and checks `pocet`.
+Returns `veta` and `pocet` for every row in the session's copy, plus the balance. **It is
+not proof the order stuck.**
 
 ### `POST /api/nactiVlastnostiPA`
 
