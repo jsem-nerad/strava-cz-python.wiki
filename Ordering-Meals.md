@@ -14,11 +14,13 @@ print(result.changed)   # (5, 9)
 strava.menu.cancel_meals(5, 9)
 ```
 
-Both take any number of meal ids, and both return an
+Both take any number of meal ids or keys, and both return an
 [`OrderResult`](#the-orderresult-object).
 
-> Meal ids come from the API's `veta` field and are only valid for the currently
-> published menu. Always take them from a fresh `fetch()`.
+> Meal ids come from the API's `veta` field and are only valid for the login that fetched
+> them, because the canteen numbers the menu afresh at every login. Anything that crosses
+> a login has to use `meal.key` (`"2026-09-21:O1"`), which `order_meals()` and
+> `cancel_meals()` accept in place of an id. Results name each meal the way you did.
 
 ## How a transaction works
 
@@ -28,7 +30,7 @@ Ordering is not a single request. The library:
    problem here means nothing is sent at all.
 2. **Stages** each change with one `pridejJidloS5` request per meal.
 3. **Saves** all of them with a single `saveOrders` request.
-4. **Re-fetches** the menu and confirms each meal really changed.
+4. **Re-fetches** the menu and confirms each meal really changed, looking it up by its key.
 
 If any step fails, the staged changes are discarded through the canteen's own reload
 endpoint and nothing is saved — you never end up with half an order committed.
@@ -46,10 +48,10 @@ print(result.changed)                 # ()
 
 | attribute | type | meaning |
 |---|---|---|
-| `changed` | `tuple[int, ...]` | Ids whose state was successfully changed |
-| `unchanged` | `tuple[int, ...]` | Ids that already had the wanted state |
-| `skipped` | `tuple[tuple[int, str], ...]` | `(id, reason)` for deliberately skipped meals |
-| `failed` | `tuple[tuple[int, Exception], ...]` | `(id, error)` for meals the canteen refused |
+| `changed` | `tuple[int \| str, ...]` | Meals whose state was successfully changed |
+| `unchanged` | `tuple[int \| str, ...]` | Meals that already had the wanted state |
+| `skipped` | `tuple[tuple[int \| str, str], ...]` | `(meal, reason)` for deliberately skipped meals |
+| `failed` | `tuple[tuple[int \| str, Exception], ...]` | `(meal, error)` for meals the canteen refused |
 | `ok` | `bool` | True when nothing failed |
 
 It is falsy when something failed, so this reads naturally:
@@ -121,7 +123,8 @@ except DuplicateMealError as exc:
 Meals of *different* kinds, or on different days, are never treated as duplicates — a
 soup and a main dish on the same day do not conflict.
 
-Repeated ids are collapsed silently: `order_meals(5, 5, 5)` sends one request.
+Repeated ids are collapsed silently: `order_meals(5, 5, 5)` sends one request, and so
+does one meal named by both its id and its key.
 
 ## Balance
 

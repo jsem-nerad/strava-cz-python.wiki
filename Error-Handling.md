@@ -100,8 +100,9 @@ except InsufficientBalanceError as exc:
 
 ### `MealNotFoundError`
 
-No meal with that id is in the fetched menu — usually a stale id from before the canteen
-republished the menu.
+No meal with that id or key is in the fetched menu. A number is usually stale: the
+canteen numbers its menu afresh at every login, so one kept from an earlier login means
+nothing now. Use `meal.key` for anything that outlives a login.
 
 ```python
 from strava_cz import MealNotFoundError
@@ -110,7 +111,7 @@ try:
     strava.menu.order_meals(999999)
 except MealNotFoundError as exc:
     print(exc.meal_id)
-    strava.menu.fetch()   # ids change with the menu; get fresh ones
+    strava.menu.fetch()   # numbers change at every login; get this login's own
 ```
 
 ### `MealNotOrderableError`

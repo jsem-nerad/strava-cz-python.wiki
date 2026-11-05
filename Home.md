@@ -12,7 +12,7 @@ pip install "strava-cz[cli]"   # ...plus secure password storage for the command
 ```bash
 strava-cz profile add skola --username your.username --canteen 3753
 strava-cz menu --week
-strava-cz order 37
+strava-cz order 2026-09-21:O1
 ```
 
 ```python

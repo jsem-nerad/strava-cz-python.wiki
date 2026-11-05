@@ -117,7 +117,7 @@ Fields that matter on a meal:
 | `cena` | price, as a string | `"50.00"` |
 | `alergeny` | `[code, name]` pairs | `[["04","Ryby"]]` |
 | `pocet` | 0 not ordered, 1 ordered | `0` |
-| `veta` | **the id used for ordering** | `"7"` |
+| `veta` | **the id used for ordering**, valid only for this login: see below the table | `"7"` |
 | `casKonec` | when ordering closes | `"2026-09-14T15:00:00"` |
 | `omezeniObj` | what you may do with it — see below | |
 
@@ -225,6 +225,12 @@ which is what this library uses to roll back a failed transaction.
     "ignoreCert": "false"
 }
 ```
+
+`veta` has to come from this login's own `objednavky` response. The canteen numbers the
+whole menu afresh per session: the numbering holds across repeated fetches in one login
+and differs between logins, with the menu unchanged (seen live on 2026-11-05, where one
+day's Oběd 2 was `10` in one login and `31` in another). `datum` plus `druh` is what stays
+put, and the library builds `Meal.key` from them.
 
 `pocet` is `"1"` to order and `"0"` to cancel. The response reports the state of every
 meal that day plus the new balance in `konto`.

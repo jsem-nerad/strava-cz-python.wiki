@@ -3,6 +3,21 @@
 The full changelog lives in the repository:
 **[CHANGELOG.md](https://github.com/jsem-nerad/strava-cz-python/blob/main/CHANGELOG.md)**
 
+## Unreleased
+
+**Meal ids no longer cross logins.** The canteen numbers its menu afresh at every login,
+and every run of `strava-cz` is a new login, so a number read from `strava-cz menu` could
+be a soup in the next run (a refusal giving another meal's reason) or an orderable meal on
+another day (ordered with exit code 0). In the command, a meal id is now the day and the
+slot, such as `2026-11-09:O2`, in the tables, in the JSON and as the argument to `order`
+and `cancel`. A bare number is refused with exit code 2. This changes the command's
+interface and its JSON: `id` is now a string. See [Command Line](CLI).
+
+The library stays compatible. `Meal.key`, `Meal.kind_code` and `Menu.get_by_key()` are
+new, and `order_meals()`, `cancel_meals()`, `is_ordered()` and `in` take a key as well as
+an id. The check after a write looks each meal up by its key, and reports the write as
+unconfirmed if that slot has gone.
+
 ## 0.4.0
 
 A `strava-cz` command and stored profiles. The library API is unchanged from 0.3.0.

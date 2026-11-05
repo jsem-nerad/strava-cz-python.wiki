@@ -152,9 +152,11 @@ with StravaCZ(
 - [Ordering Meals](Ordering-Meals) — transactions, duplicates, partial failures
 - [Error Handling](Error-Handling) — the full exception hierarchy
 
-> **A note on meal ids.** A meal's `id` is the API's `veta` field. It identifies a meal
-> within the currently published menu only, and changes whenever the canteen republishes
-> it. Always take ids from a fresh `menu.fetch()`, never from a hard-coded list.
+> **A note on meal ids.** A meal's `id` is the API's `veta` field and only holds for the
+> login that fetched it: the canteen numbers the menu afresh at every login, so the same
+> number can be another meal after logging in again. For anything that outlives a login,
+> keep `meal.key` instead, the day and the slot (`"2026-09-21:O1"`). `order_meals()` and
+> `cancel_meals()` take either.
 
 ## Without writing any Python
 
@@ -162,7 +164,7 @@ Everything above is also a command. See [Command Line](CLI).
 
 ```bash
 strava-cz menu --week --orderable
-strava-cz order 37 --dry-run
-strava-cz order 37
+strava-cz order 2026-09-21:O1 --dry-run
+strava-cz order 2026-09-21:O1
 strava-cz --json ordered | jq '.total_price'
 ```

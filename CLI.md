@@ -49,22 +49,25 @@ strava-cz --username your.username --canteen 3753 menu
 | `raw` | dump the untouched API response, for a bug report |
 | `profile ...` | manage stored logins — see [Profiles](Profiles) |
 
-> **Meal ids change.** An id identifies a meal within the *currently published* menu
-> (the API's `veta` field), and it moves whenever the canteen republishes. Always take
-> ids from a fresh `strava-cz menu`, never from yesterday's output.
+> **A meal id is the day and the slot**, such as `2026-09-21:O1`, and it means the same
+> thing in every run. A bare number is refused with exit code 2: the canteen's own number
+> for a meal (the API's `veta`) changes at every login and every run is a new login, so
+> an old number can be another meal on another day. If the canteen republishes a slot, the
+> id stays and the dish changes, so `--dry-run` shows the name. This is new since 0.4.0,
+> which still takes numbers; see the [Changelog](Changelog).
 
 ## Reading the menu
 
 ```
 Mon 21.09.2026
-  ·   102  Polévka    Zeleninová            this item cannot be ordered separately
-  ○    37  Oběd 1     Bramborové knedlíky s kuřecím masem a špenátem          50 Kč
-  ✓    38  Oběd 2     Bramborové špalíky sypané cibulkou, kysané zelí         50 Kč
+  ·  2026-09-21:PO  Polévka    Zeleninová    this item cannot be ordered separa…
+  ○  2026-09-21:O1  Oběd 1     Bramborové knedlíky s kuřecím masem a špe…  50 Kč
+  ✓  2026-09-21:O2  Oběd 2     Bramborové špalíky sypané cibulkou, kysan…  50 Kč
 
 Fri 25.09.2026  not ordered automatically
-  ○    49  Oběd 1     Kuřecí asijská pánev, kari rýže, tvaroháček             50 Kč
+  ○  2026-09-25:O1  Oběd 1     Kuřecí asijská pánev, kari rýže, tvaroháč…  50 Kč
 
-5 days · 15 meals · 10 orderable · 1 ordered · balance 0.00 Kč
+2 days · 4 meals · 3 orderable · 1 ordered · balance 0.00 Kč
 ```
 
 | mark | meaning |
@@ -111,11 +114,11 @@ keeps everything.
 ## Ordering
 
 ```bash
-strava-cz order 37 41                  # order two meals
-strava-cz order 37 --dry-run           # say what would happen, send nothing
-strava-cz cancel 37
-strava-cz order 37 41 --continue-on-error
-strava-cz order 37 38 --strict-duplicates
+strava-cz order 2026-09-21:O1 2026-09-22:O1   # order two meals
+strava-cz order 2026-09-21:O1 --dry-run       # say what would happen, send nothing
+strava-cz cancel 2026-09-21:O1
+strava-cz order 2026-09-21:O1 2026-09-22:O1 --continue-on-error
+strava-cz order 2026-09-21:O1 2026-09-21:O2 --strict-duplicates
 ```
 
 Both commands run as **one transaction**: every meal is staged, the changes are saved
@@ -126,22 +129,23 @@ no request is sent at all.
 - `--dry-run` resolves the ids and prints what would change — including meals that are
   already in the wanted state and two meals competing for the same slot — **without
   sending a single write**. It is the safe way to check a script before letting it run.
+  With `--json`, `meals` carries the full record of each meal it would order, name included.
 - `--continue-on-error` orders what can be ordered and reports the rest, instead of
   rolling everything back at the first failure.
 - `--strict-duplicates` fails when two chosen meals compete for the same slot (same day,
   same kind). By default the first one wins and the rest are skipped with a warning.
 
 ```
-$ strava-cz order 49 50 106 33 99999 --dry-run
+$ strava-cz order 2026-09-25:O1 2026-09-25:O2 2026-09-21:PO 2026-09-21:O2 2030-01-01:O1 --dry-run
 dry run - nothing was sent to the canteen
 
 would order:
-    49  Fri 25.09.  Oběd 1     Kuřecí asijská pánev, kari rýže            50 Kč
+  2026-09-25:O1  Fri  Oběd 1     Kuřecí asijská pánev, kari rýže, tvaroh…  50 Kč
   balance change: -50 Kč
-  33: already ordered, nothing would be sent
-  50: same slot as 49, would be skipped
-  106: this item cannot be ordered separately
-  99999: not in the fetched menu
+  2026-09-21:O2: already ordered, nothing would be sent
+  2026-09-25:O2: same slot as 2026-09-25:O1, would be skipped
+  2026-09-21:PO: this item cannot be ordered separately
+  2030-01-01:O1: not in the fetched menu
 ```
 
 ## JSON output, for scripts
@@ -173,7 +177,7 @@ Success carries `"ok": true` and the command's data:
       "ordered": false,
       "meals": [
         {
-          "id": 49,
+          "id": "2026-09-25:O1",
           "date": "2026-09-25",
           "type": "main",
           "variant": "Oběd 1",
@@ -203,14 +207,15 @@ Failure carries `"ok": false` and an error you can branch on without reading pro
   "command": "order",
   "error": {
     "type": "MealNotOrderableError",
-    "message": "Cannot order meal 85: this item cannot be ordered separately",
-    "meal_id": 85,
+    "message": "Cannot order meal 2026-09-21:PO: this item cannot be ordered separately",
+    "meal_id": "2026-09-21:PO",
     "reason": "unavailable"
   }
 }
 ```
 
-The keys mirror the library's own attribute names, and enums appear as their lower-case
+The keys mirror the library's own attribute names, with one exception: `id` is the
+library's `Meal.key`, because a script passes it back to a later run. Enums appear as their lower-case
 names (`"closed"`, `"unavailable"`, `"not_auto_ordered"`) rather than the canteen's raw
 letters. The session id and the password never appear in any payload.
 
@@ -227,7 +232,7 @@ letters. The session id and the password never appear in any payload.
 | 6 | a profile or keyring problem |
 
 ```bash
-if ! strava-cz --json order 37 > result.json; then
+if ! strava-cz --json order 2026-09-21:O1 > result.json; then
     case $? in
         5) echo "top up the account" ;;
         4) echo "that meal is not available" ;;

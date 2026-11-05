@@ -41,7 +41,9 @@ meal = strava.menu.get_by_id(5)
 
 | attribute | type | meaning |
 |---|---|---|
-| `id` | `int` | Identifier used for ordering (the API's `veta`) |
+| `id` | `int` | Identifier used for ordering (the API's `veta`). Only valid for the login that fetched it |
+| `key` | `str` | The day and the slot, e.g. `"2026-09-21:O1"`. Means the same in every login |
+| `kind_code` | `str` | The canteen's code for the slot (the API's `druh`), e.g. `"O1"` |
 | `date` | `datetime.date` | The day it is served |
 | `type` | `MealType` | `SOUP`, `MAIN` or `UNKNOWN` |
 | `variant` | `str` | The canteen's label, e.g. `"Oběd 1"` |
@@ -170,11 +172,17 @@ for day in closed:
 
 ```python
 strava.menu.get_by_id(5)              # Meal, or None
+strava.menu.get_by_key("2026-09-21:O1") # Meal, or None
 strava.menu.get_by_date("2026-09-07") # Day, or None
 strava.menu.get_by_date(datetime.date(2026, 9, 7))
-strava.menu.is_ordered(5)             # bool; raises MealNotFoundError for unknown ids
+strava.menu.is_ordered(5)             # bool, by id or key; raises MealNotFoundError if unknown
 5 in strava.menu                      # bool, never raises
+"2026-09-21:O1" in strava.menu        # the same, by key
 ```
+
+A key is the day and the slot, so it fails safe where a canteen doesn't keep those unique:
+a key two meals share, or a meal with no slot code, finds nothing rather than a guess, and
+`strava.menu.parse_warnings` names them.
 
 `is_ordered()` raising for an unknown id is intentional: silently answering `False` for
 an id that does not exist hides typos and stale ids.
