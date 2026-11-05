@@ -47,8 +47,10 @@ Code 43 turned up while logging in repeatedly from a script — "The service is 
 overloaded, please try again in a few minutes" — so it looks more like rate limiting
 than genuine load. On 2026-11-05 it came after 24 logins in five minutes, then after 12
 logins in five minutes ten minutes later, then after 3 logins 40 seconds apart: whatever
-it counts recovers slowly, and waiting ten minutes doesn't reset it. It is not mapped to
-its own exception yet; it arrives as a plain `StravaAPIError` with `.code == 43`.
+it counts recovers slowly, and waiting ten minutes doesn't reset it. It isn't only about
+logins either: it also answered a `nactiVlastnostiPA` after about 30 resets in 25 minutes. It
+is not mapped to its own exception yet; it arrives as a plain `StravaAPIError` with
+`.code == 43`.
 
 ## `POST /api/login`
 
@@ -229,6 +231,11 @@ All of this was measured on a live account on 2026-11-05:
   way to see what is really saved, and it **renumbers the menu**. Stages, saves and plain
   fetches leave the numbers alone, and neither session's activity moves the other's.
 
+A session holding an out-of-date copy doesn't overwrite what another session saved, at least
+on a different day: with one session open, a second saved a change to one day, the first then
+saved a change to another, and the records kept both. Two sessions changing the same day
+hasn't been tried.
+
 The canteen also edits a published menu in place. Between 11:37 and 11:45 on 2026-11-05 it
 fixed typos in dish names, added " - V" to meatless ones and removed a run of `O4` rows,
 which also changes the numbering. Orders stayed on their `datum` and `druh`, so a key still
@@ -255,7 +262,8 @@ nothing as a success. `verify_saved=True`, and the `strava-cz` command always, r
 canteen numbers the whole menu afresh at every login and at every reset, with the menu
 unchanged. Seen live on 2026-11-05, one day's Oběd 2 was `10` in one numbering and `31` in
 another, chosen with no pattern we could find. Only those two appeared in about 50 logins and
-resets on that account before the menu itself was edited, but nothing says there can't be more. `datum` plus `druh` is what
+resets on that account until the canteen edited the menu, and later that day `33` appeared as
+well, so don't count on any particular set. `datum` plus `druh` is what
 stays put, and the library builds `Meal.key` from them.
 
 `pocet` is `"1"` to order and `"0"` to cancel. The response reports the state of every
