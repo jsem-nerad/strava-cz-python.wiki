@@ -57,7 +57,7 @@ is not mapped to its own exception yet; it arrives as a plain `StravaAPIError` w
 ```json
 {
     "cislo": "3753",
-    "jmeno": "vojtech.nerad",
+    "jmeno": "your.username",
     "heslo": "...",
     "zustatPrihlasen": false,
     "environment": "W",
