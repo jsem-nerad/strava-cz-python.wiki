@@ -53,8 +53,8 @@ strava-cz --username your.username --canteen 3753 menu
 > thing in every run. A bare number is refused with exit code 2: the canteen's own number
 > for a meal (the API's `veta`) changes at every login and every run is a new login, so
 > an old number can be another meal on another day. If the canteen republishes a slot, the
-> id stays and the dish changes, so `--dry-run` shows the name. This is new since 0.4.0,
-> which still takes numbers; see the [Changelog](Changelog).
+> id stays and the dish changes, so `--dry-run` shows the name. This is new in 0.5.0;
+> 0.4.0 still takes numbers. See the [Changelog](Changelog).
 
 ## Reading the menu
 

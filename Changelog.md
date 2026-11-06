@@ -3,7 +3,7 @@
 The full changelog lives in the repository:
 **[CHANGELOG.md](https://github.com/jsem-nerad/strava-cz-python/blob/main/CHANGELOG.md)**
 
-## Unreleased
+## 0.5.0
 
 **Meal ids no longer cross logins.** The canteen numbers its menu afresh at every login,
 and every run of `strava-cz` is a new login, so a number read from `strava-cz menu` could
