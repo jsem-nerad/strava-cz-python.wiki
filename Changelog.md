@@ -3,6 +3,23 @@
 The full changelog lives in the repository:
 **[CHANGELOG.md](https://github.com/jsem-nerad/strava-cz-python/blob/main/CHANGELOG.md)**
 
+## 0.6.0
+
+**An MCP server.** `strava-cz mcp` serves the canteen to an AI agent over MCP (stdio),
+built on the official SDK and installed with the new `mcp` extra:
+`pip install "strava-cz[mcp]"`. It signs in through the same [profiles](Profiles) as the
+command, and a password is never an argument of a tool. The tools follow the command:
+`get_menu`, `get_ordered`, `get_balance`, `get_account`, `order_meals` and `cancel_meals`,
+with the same filters and options and the same JSON as `--format json`.
+
+Ordering and cancelling are on by default. `strava-cz mcp --read-only` does not register
+those two tools at all. Read tools carry `readOnlyHint`, write tools `destructiveHint`.
+Failures come back as tool errors that name the exception and its reason. See
+[MCP Server](MCP).
+
+The library and the existing commands are unchanged. The README is now short and points
+here for the details.
+
 ## 0.5.0
 
 **Meal ids no longer cross logins.** The canteen numbers its menu afresh at every login,

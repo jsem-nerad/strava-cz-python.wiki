@@ -25,6 +25,17 @@ pip install "strava-cz[cli]"
 Without it, a stored profile reads its password from `$STRAVA_CZ_PASSWORD` or asks for
 it each time — see [Profiles](Profiles).
 
+To let an AI agent use your account, add the `mcp` extra, which installs the official MCP
+SDK (2.3 or newer, which supports the same Python 3.10+). The extras combine:
+
+```bash
+pip install "strava-cz[cli,mcp]"
+strava-cz mcp --help             # check that it is there
+```
+
+Without it, `strava-cz mcp` tells you to install it, and nothing else notices. See
+[MCP Server](MCP).
+
 Inside a virtual environment, which is what you usually want:
 
 ```bash
@@ -41,7 +52,8 @@ cd strava-cz-python
 pip install -e ".[dev]"
 ```
 
-The `dev` extra adds pytest, respx, ruff and mypy. See
+The `dev` extra adds pytest, respx, ruff and mypy, and the packages of the `cli` and `mcp`
+extras, so every test can run. See
 [Contributing](Contributing) for the workflow.
 
 ## Verify the installation

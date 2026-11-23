@@ -11,6 +11,7 @@
 
 ### Using it
 - [Command Line](CLI)
+- [MCP Server](MCP)
 - [Ordering Meals](Ordering-Meals)
 - [Error Handling](Error-Handling)
 

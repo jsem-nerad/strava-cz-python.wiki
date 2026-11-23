@@ -122,11 +122,13 @@ was, so nobody reintroduces it.
 
 ## What is worth working on
 
-Open items from the README:
+Open items:
 
 - Login rate limiting
 - A debug/log mode
 - An async client
+- An app that orders lunches by itself from the user's preferences, which is what the
+  [MCP server](MCP) is the first step towards
 
 Also genuinely useful: recordings from canteens whose menus differ from the ones already
 in `tests/fixtures/`, especially any that serve breakfast or dinner, or that let you order

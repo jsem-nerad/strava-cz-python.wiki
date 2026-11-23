@@ -2,17 +2,20 @@
 
 A Python client for **[Strava.cz](https://app.strava.cz)**, the ordering system used by
 Czech school canteens. It talks directly to the web app's internal JSON API — no browser,
-no HTML scraping.
+no HTML scraping. It is a **library**, a **command** (`strava-cz`) and an **MCP server**
+for AI agents (`strava-cz mcp`).
 
 ```bash
-pip install strava-cz          # the library
-pip install "strava-cz[cli]"   # ...plus secure password storage for the command
+pip install strava-cz                  # the library and the command
+pip install "strava-cz[cli]"           # ...plus secure password storage for the command
+pip install "strava-cz[cli,mcp]"       # ...plus the MCP server
 ```
 
 ```bash
 strava-cz profile add skola --username your.username --canteen 3753
 strava-cz menu --week
 strava-cz order 2026-09-21:O1
+strava-cz --profile skola mcp --read-only    # an MCP server for an AI agent
 ```
 
 ```python
@@ -39,6 +42,7 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
 
 ### Using it
 - **[Command Line](CLI)** — the `strava-cz` command, its filters, JSON output and exit codes
+- **[MCP Server](MCP)** — `strava-cz mcp`: the same, for an AI agent
 - **[Ordering Meals](Ordering-Meals)** — ordering, cancelling, and reading the result
 - **[Error Handling](Error-Handling)** — the exception hierarchy and how to recover
 
@@ -56,6 +60,7 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
 - Marking the days the canteen does *not* order for you, which are still orderable by hand
 - Account balance tracking
 - A `strava-cz` command with readable output for people and JSON for scripts
+- A `strava-cz mcp` server, so an AI agent can read the menu and order, or only read
 - Profiles, so credentials are typed once and the password lives in the OS keyring — or
   encrypted in the profile file, on a server that has no keyring
 - Full type annotations, shipped with `py.typed`
@@ -69,6 +74,10 @@ with StravaCZ("your.username", "YourPassword123", "3753") as strava:
 ## Licence
 
 [GPL-3.0-or-later](https://github.com/jsem-nerad/strava-cz-python/blob/main/LICENSE)
+
+## Responsible use
+
+Please do not use this library for anything shady. Use it in good faith.
 
 ## AI usage
 

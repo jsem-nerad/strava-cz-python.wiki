@@ -152,6 +152,7 @@ with StravaCZ(
 - [Menu System](Menu-System) — everything the menu can tell you
 - [Ordering Meals](Ordering-Meals) — transactions, duplicates, partial failures
 - [Error Handling](Error-Handling) — the full exception hierarchy
+- [MCP Server](MCP) — the same, for an AI agent
 
 > **A note on meal ids.** A meal's `id` is the API's `veta` field and only holds until the
 > canteen renumbers the menu, at every login and session reset, so the same number can be
@@ -160,7 +161,9 @@ with StravaCZ(
 
 ## Without writing any Python
 
-Everything above is also a command. See [Command Line](CLI).
+Everything above is also a command. See [Command Line](CLI). And it is an MCP server too,
+so an AI agent can order for you: `pip install "strava-cz[cli,mcp]"`, then see
+[MCP Server](MCP).
 
 ```bash
 strava-cz menu --week --orderable

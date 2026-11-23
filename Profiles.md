@@ -204,6 +204,14 @@ store.delete("skola")                        # forgets the keyring entry too
 `Profile` is a frozen dataclass whose `repr()` never contains the password, so it cannot
 leak into a traceback or a log line.
 
+## Using a profile from an MCP server
+
+`strava-cz --profile skola mcp` signs in as a profile, with the password found in the order
+above. The server cannot ask for anything, because its standard input is the protocol: a
+`keyring` profile works, an `encrypted` profile needs its passphrase in the environment, an
+`env` profile needs `$STRAVA_CZ_PASSWORD`, and a `prompt` profile cannot be used. See
+[MCP Server](MCP).
+
 ## Errors
 
 | exception | when |

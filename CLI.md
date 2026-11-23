@@ -17,6 +17,10 @@ either — see [Profiles](Profiles) — and needs nothing beyond the standard li
 `python -m strava_cz` does the same thing, for when the script directory is not on
 `PATH`.
 
+The command also has one subcommand that is not for people: `strava-cz mcp` serves the
+same things to an AI agent over MCP, and needs `pip install "strava-cz[mcp]"`. It is
+described in [MCP Server](MCP).
+
 ## First run
 
 ```bash
